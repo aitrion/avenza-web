@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Light mode only for now (see docs/DESIGN_SYSTEM.md). shadcn components contain
+ * `dark:` utilities; scoping them to a `.dark` class that is never set keeps the
+ * OS dark-mode preference from half-applying dark styles.
+ */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * AVENZA design tokens. Blueprint §9 values are marked [blueprint]; the rest are
+ * derived choices recorded in docs/DESIGN_SYSTEM.md with their contrast ratios.
+ */
+:root {
+  --radius: 0.5rem;
+
+  /* Surfaces and text */
+  --background: #f7f9fc; /* [blueprint] page surface */
+  --foreground: #263247; /* [blueprint] body text */
+  --card: #ffffff;
+  --card-foreground: #263247;
+  --popover: #ffffff;
+  --popover-foreground: #263247;
+  --navy: #14213d; /* [blueprint] headings, navigation, strong text */
+
+  /* Actions */
+  --primary: #2563eb; /* [blueprint] primary actions, links, active controls */
+  --primary-foreground: #ffffff;
+  --secondary: #e8eef7;
+  --secondary-foreground: #14213d;
+  --accent: #e8eef7;
+  --accent-foreground: #14213d;
+  --muted: #eef2f7;
+  --muted-foreground: #5b6b82; /* 5.14:1 on surface */
+  --destructive: #b91c1c; /* 6.47:1 on white */
+  --destructive-foreground: #ffffff;
+
+  /* Status (always paired with an icon or text, never colour alone) */
+  --success: #16803c; /* [blueprint] completed, paid, available */
+  --success-foreground: #ffffff;
+  --warning: #b45309; /* [blueprint] pending, low stock, caution */
+  --warning-foreground: #ffffff;
+
+  /* Lines and focus */
+  --border: #d9e1ec; /* [blueprint] dividers, tables */
+  --input: #7c8ba1; /* form control borders: 3.46:1 on white (WCAG 1.4.11 needs 3:1) */
+  --ring: #2563eb;
+
+  /* Business and platform-admin sidebar: deep navy structure */
+  --sidebar: #14213d;
+  --sidebar-foreground: #e6ecf5;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #24345a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2b3b60;
+  --sidebar-ring: #93b4f5; /* 7.67:1 on navy, so focus stays visible */
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-navy: var(--navy);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply text-navy;
+  }
+
+  /* Visible keyboard focus everywhere, including plain links. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
