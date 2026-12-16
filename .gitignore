@@ -1,0 +1,30 @@
+# Dependencies
+/node_modules
+
+# Next.js build output
+/.next/
+/out/
+/build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Testing
+/coverage/
+
+# Environment: never commit secrets. .env.example is the template.
+.env*
+!.env.example
+
+# Logs
+npm-debug.log*
+
+# Deployment
+.vercel
+.netlify
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+*.pem
