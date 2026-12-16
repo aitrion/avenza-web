@@ -1,0 +1,264 @@
+import type { z } from "zod";
+
+import { canRefresh, getAccessToken, refreshAccessToken } from "./auth-bridge";
+import {
+  dataEnvelopeSchema,
+  errorEnvelopeSchema,
+  pageEnvelopeSchema,
+  type PageMeta,
+} from "./envelope";
+import { ApiError, fallbackCodeForStatus, FALLBACK_MESSAGES } from "./errors";
+import { createRequestId } from "./request-id";
+
+/**
+ * The single HTTP client for the AVENZA API. It is the only module allowed to
+ * call `fetch` (enforced by ESLint).
+ *
+ * Requests go to the same-origin `/api/v1`, which Next.js proxies to the Go API
+ * (see next.config.ts). Every call:
+ * - sends `X-Request-ID` and, once auth exists, `Authorization: Bearer …`;
+ * - parses the success envelope with the caller's Zod schema;
+ * - rejects with `ApiError` for every failure, normalised to the backend's error
+ *   envelope (caller aborts are re-thrown unchanged so TanStack Query can cancel);
+ * - on 401, joins a single in-flight token refresh and retries once.
+ */
+
+export const API_BASE_PATH = "/api/v1";
+export const DEFAULT_TIMEOUT_MS = 20_000;
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type QueryValue = string | number | boolean | null | undefined;
+
+export interface ApiRequestOptions {
+  method?: HttpMethod;
+  /** Query parameters. `null` and `undefined` values are omitted. */
+  query?: Record<string, QueryValue>;
+  /** JSON body. Sent with `Content-Type: application/json`. */
+  body?: unknown;
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+  /** Required by POST /shops/{shopId}/bills and POST /orders. One UUID per logical attempt, reused on retry. */
+  idempotencyKey?: string;
+  /**
+   * Non-2xx statuses whose body is still a success envelope. The only known case
+   * is GET /health, which answers 503 with `{ data }` when a dependency is down.
+   */
+  acceptStatuses?: readonly number[];
+  timeoutMs?: number;
+  /** Do not refresh and retry on 401 (for the auth endpoints themselves). */
+  skipAuthRefresh?: boolean;
+}
+
+export interface ApiResponse<T> {
+  data: T;
+  status: number;
+  requestId: string;
+}
+
+export interface ApiPageResponse<T> extends ApiResponse<T[]> {
+  meta: PageMeta;
+}
+
+interface RawResponse {
+  status: number;
+  requestId: string;
+  /** Parsed JSON, `undefined` for an empty body, or the `NOT_JSON` marker. */
+  body: unknown;
+}
+
+const NOT_JSON = Symbol("not-json");
+
+/** Fetches `path` and parses `{ data }` with `schema`. */
+export async function apiRequest<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  options: ApiRequestOptions = {},
+): Promise<ApiResponse<z.output<S>>> {
+  const raw = await send(path, options);
+  if (raw.status === 204) {
+    const empty = schema.safeParse(undefined);
+    if (!empty.success) throw invalidResponse(raw, empty.error);
+    return { data: empty.data, status: raw.status, requestId: raw.requestId };
+  }
+  const parsed = dataEnvelopeSchema(schema).safeParse(raw.body);
+  if (!parsed.success) throw invalidResponse(raw, parsed.error);
+  const { data } = parsed.data as { data: z.output<S> };
+  return { data, status: raw.status, requestId: raw.requestId };
+}
+
+/** Fetches a paginated list and parses `{ data: T[], meta }` with the item schema. */
+export async function apiRequestPage<S extends z.ZodType>(
+  path: string,
+  itemSchema: S,
+  options: ApiRequestOptions = {},
+): Promise<ApiPageResponse<z.output<S>>> {
+  const raw = await send(path, options);
+  const parsed = pageEnvelopeSchema(itemSchema).safeParse(raw.body);
+  if (!parsed.success) throw invalidResponse(raw, parsed.error);
+  return {
+    data: parsed.data.data as z.output<S>[],
+    meta: parsed.data.meta,
+    status: raw.status,
+    requestId: raw.requestId,
+  };
+}
+
+export function buildUrl(path: string, query?: Record<string, QueryValue>): string {
+  if (!path.startsWith("/")) {
+    throw new TypeError(`API paths must start with "/": received "${path}"`);
+  }
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== null && value !== undefined) params.append(key, String(value));
+  }
+  const search = params.toString();
+  return `${API_BASE_PATH}${path}${search ? `?${search}` : ""}`;
+}
+
+async function send(
+  path: string,
+  options: ApiRequestOptions,
+  isRetry = false,
+): Promise<RawResponse> {
+  const requestId = createRequestId();
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
+  headers.set("X-Request-ID", requestId);
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
+  const token = getAccessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const timeout = withTimeout(options.signal, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    let response: Response;
+    try {
+      response = await fetch(buildUrl(path, options.query), {
+        method: options.method ?? "GET",
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: timeout.signal,
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+    } catch (error) {
+      throw toTransportError(error, options.signal, timeout.timedOut(), requestId);
+    }
+
+    const responseRequestId = response.headers.get("X-Request-ID") ?? requestId;
+
+    if (
+      response.status === 401 &&
+      !isRetry &&
+      !options.skipAuthRefresh &&
+      canRefresh() &&
+      (await refreshAccessToken())
+    ) {
+      return await send(path, options, true);
+    }
+
+    let body: unknown;
+    try {
+      body = await readBody(response);
+    } catch (error) {
+      throw toTransportError(error, options.signal, timeout.timedOut(), responseRequestId);
+    }
+    const raw: RawResponse = { status: response.status, requestId: responseRequestId, body };
+
+    if (response.ok || options.acceptStatuses?.includes(response.status)) {
+      if (body === NOT_JSON) throw invalidResponse(raw);
+      return raw;
+    }
+    throw toApiError(raw);
+  } finally {
+    timeout.clear();
+  }
+}
+
+/** A failure before a complete response arrived. Caller aborts are re-thrown unchanged. */
+function toTransportError(
+  error: unknown,
+  callerSignal: AbortSignal | undefined,
+  timedOut: boolean,
+  requestId: string,
+): unknown {
+  if (callerSignal?.aborted) return error;
+  return new ApiError({
+    status: 0,
+    code: timedOut ? "timeout" : "network_error",
+    message: timedOut ? FALLBACK_MESSAGES.timeout : FALLBACK_MESSAGES.network_error,
+    requestId,
+    cause: error,
+  });
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  if (response.status === 204) return undefined;
+  const text = await response.text();
+  if (text.trim() === "") return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return NOT_JSON;
+  }
+}
+
+function toApiError(raw: RawResponse): ApiError {
+  const envelope = errorEnvelopeSchema.safeParse(raw.body);
+  if (envelope.success) {
+    const { code, message, details, requestId } = envelope.data.error;
+    return new ApiError({
+      status: raw.status,
+      code,
+      message,
+      details,
+      requestId: requestId ?? raw.requestId,
+    });
+  }
+  // Not the backend's envelope: typically the proxy could not reach the API.
+  const code = fallbackCodeForStatus(raw.status);
+  return new ApiError({
+    status: raw.status,
+    code,
+    message:
+      code === "service_unavailable"
+        ? FALLBACK_MESSAGES.service_unavailable
+        : FALLBACK_MESSAGES.default,
+    requestId: raw.requestId,
+  });
+}
+
+function invalidResponse(raw: RawResponse, cause?: unknown): ApiError {
+  return new ApiError({
+    status: raw.status,
+    code: "invalid_response",
+    message: FALLBACK_MESSAGES.invalid_response,
+    requestId: raw.requestId,
+    cause,
+  });
+}
+
+/**
+ * Combines the caller's signal with a timeout. Written by hand rather than with
+ * `AbortSignal.any`/`AbortSignal.timeout`, which older Safari versions on shop
+ * tablets lack.
+ */
+function withTimeout(callerSignal: AbortSignal | undefined, timeoutMs: number) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const onCallerAbort = () => controller.abort(callerSignal?.reason);
+  if (callerSignal?.aborted) onCallerAbort();
+  else callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new DOMException("Request timed out", "TimeoutError"));
+  }, timeoutMs);
+  return {
+    signal: controller.signal,
+    timedOut: () => timedOut,
+    clear: () => {
+      clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+    },
+  };
+}
