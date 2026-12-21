@@ -10,7 +10,7 @@ The web app for **AVENZA**, a multi-shop retail platform. One Next.js applicatio
 
 All data comes from the Go API (`avenza-backend`) at `/api/v1`. The Flutter apps use the same API.
 
-> **Status:** V1 milestone 1: design system (D18), public header, footer and home page, and the full auth flow (register with email OTP, login, session restore, refresh, logout, forgot and reset password, change password, invitations) with role-based routing and area guards. Business and admin features arrive from M2; their nav items show "Soon". See `avenza/V1_BUILD_SPEC.md` and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status:** V1 milestones 1 and 2. M1: design system (D18), public header, footer and home page, and the full auth flow (register with email OTP, login, session restore, refresh, logout, forgot and reset password, change password, invitations including existing-account acceptance) with role-based routing and area guards. M2: the platform-admin console (dashboard, shops with onboarding, validity, suspend/activate and owner invitations, customers, platform settings and account, audit log) and the business shop settings (profile, GST, invoice, marketplace, payments with UPI QR and bank details) and employees (invite, permissions, disable/enable), with permission-filtered navigation. Later sections show "Soon". See `avenza/V1_BUILD_SPEC.md` and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
 
@@ -89,24 +89,27 @@ src/
     (customer)/           /            public layout: site header + footer; home, shops, about, contact
       (auth)/             /login /register /verify-email /forgot-password /reset-password /invite/[token]
       account/            /account     customer dashboard shell (guarded)
-    business/             /business    guarded dashboard shell, shop picker; [shopId]/ shop dashboard
-    platform-admin/       /platform-admin  guarded dashboard shell
+    business/             /business    guarded dashboard shell, shop picker; [shopId]/ dashboard, settings, employees
+    platform-admin/       /platform-admin  dashboard, shops, customers, settings, audit log
     status/               /status      API health page
   components/
     ui/                   shadcn/ui components (owned source)
     brand/                BrandLogo
     dashboard/            DashboardHero, KpiTile, DashCard, ShortcutTile
-    data/                 StatusBadge, Avatar, SearchBar, MobileList/DesktopTable
-    feedback/             Toast
-    forms/                TextField, PasswordField, FormAlert, SubmitButton
+    data/                 StatusBadge, Avatar, SearchBar, MobileList/DesktopTable, Pagination, FilterTabs, DetailList, QrCode
+    feedback/             Toast, ConfirmDialog
+    forms/                TextField, PasswordField, SelectField, TextareaField, SwitchField, FormAlert, SubmitButton
     layout/               DashboardShell, SideNav, BottomNav, PageHeader, ComingSoon, nav types
     site/                 SiteHeader, SiteFooter, PublicPageHero
     states/               shared loading, error, empty, permission-denied states + QueryState
   config/env.ts           environment schema
-  features/<feature>/     feature code: api, queries, schemas, hooks, components (auth, shops, health)
+  features/<feature>/     feature code: api, queries, schemas, hooks, components (auth, shops, admin, shop-settings, employees, health)
+  hooks/                  shared hooks (useActiveMembership, useListParams)
   lib/api/                the API client (the only code allowed to call fetch)
   lib/query/              QueryClient factory and retry policy
   lib/format/             display formatting (money in paise, dates)
+  lib/constants/          Indian states, GST rates, business types
+  lib/payments/           UPI payment links
   lib/navigation/         hard navigation (sign-out reload)
   stores/                 Zustand stores for small client state
   validations/            shared Zod primitives

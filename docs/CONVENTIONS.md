@@ -53,16 +53,29 @@ Logout clears the whole cache (`queryClient.clear()`). Components use `useQuery(
 - Map `validation_failed` onto forms with `applyServerFieldErrors(form.setError, error, fields)` (`src/features/auth/form-errors.ts`), which wraps `getFieldErrors`.
 - 429 responses carry `error.retryAfterSeconds`; tell the user how long to wait.
 - Handle unknown codes as a generic error.
+- `describeApiError(error, overrides)` (`src/lib/api/messages.ts`) gives a user-facing message for a code, with per-screen overrides (for example `email_taken` → "This person is already a member of this shop.").
 
 ## Data views
 
 Every data view handles loading, error, empty and permission-denied. Use `QueryState` (or the individual components in `src/components/states`). A 403 shows `PermissionDeniedState`, even if the screen is normally hidden by permission.
+
+## Lists
+
+- `useListParams(defaults, allowed)` (`src/hooks/use-list-params.ts`) keeps search, filters, sort, page and page size in the URL (`router.replace`, no scroll, defaults omitted). Changing anything but the page resets to page 1. Values outside `allowed` fall back to the default.
+- Paginated lists use `ListMetaBar` and `Pagination` (`src/components/data/pagination.tsx`) with `keepPreviousData` and a dimmed `aria-busy` body while the next page loads.
+
+## Permissions
+
+- Check permission strings with `hasPermission(membership, PERMISSIONS.x)` (`src/features/auth/permissions.ts`), never role names (D1). Hiding or disabling UI is usability only; the API authorises every request.
+- Read-only settings sections wrap their fields in a disabled `<fieldset>` and say who can change them.
 
 ## Forms
 
 - React Hook Form + `zodResolver`. The schema lives in the feature's `schemas.ts`.
 - Every input has a visible `<label>`; errors appear under the field, are linked with `aria-describedby` and set `aria-invalid`.
 - Client validation is for usability; the backend validates again.
+- Read watched values with `useWatch`, not `form.watch` (the React Compiler lint rule flags it).
+- PATCH bodies send `null` to clear an optional field and leave out fields that are not edited.
 
 ## Client state (Zustand)
 
@@ -81,7 +94,8 @@ Every data view handles loading, error, empty and permission-denied. Use `QueryS
 
 - Vitest + Testing Library + jsdom. Tests live next to the code (`*.test.ts(x)`).
 - Mock the network by stubbing `fetch` (`vi.stubGlobal`); helpers are in `src/test/render.tsx` (`renderWithQueryClient`, `jsonResponse`) and `src/test/auth-fixtures.tsx` (`stubApi` routes by "METHOD /path", user/session/membership fixtures, `renderWithAppProviders`).
-- Components that use `next/navigation` mock it with `vi.mock("next/navigation", () => import("@/test/next-navigation"))`.
+- Components that use `next/navigation` mock it with `vi.mock("next/navigation", () => import("@/test/next-navigation"))`. Set `navigationState.pathname`, `.search` and `.params` (for `useParams`); `router.push` and `router.replace` update them. `notFound` throws.
+- Shop fixtures (`makeShop`, `makeShopSummary`, `pageMeta`, `SHOP_ID`) are in `src/test/shop-fixtures.ts`. `ResizeObserver` is stubbed in `src/test/setup.ts` for Radix Switch and Tabs.
 - Reset auth module state between tests: `resetSessionStore()`, `resetSessionModule()`, `resetAuthBridge()`.
 - Test logic, hooks and critical components; query by role and label, as users do.
 - End-to-end tests (Playwright) are added with the first core journey.
