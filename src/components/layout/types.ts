@@ -9,6 +9,8 @@ export interface AvailableNavItem {
   href: Route;
   /** Match child routes too (e.g. /business matches /business/<shopId>). Defaults to exact match. */
   matchPrefix?: boolean;
+  /** Child routes that belong to another item (e.g. Bills excludes /bills/new, "New bill"). */
+  exclude?: readonly string[];
 }
 
 /** A navigation entry for a section that is not built yet: shown with "Soon", not interactive. */
@@ -28,5 +30,8 @@ export interface NavGroup {
 
 export function isNavItemActive(item: AvailableNavItem, pathname: string): boolean {
   if (pathname === item.href) return true;
+  if (item.exclude?.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+    return false;
+  }
   return item.matchPrefix === true && pathname.startsWith(`${item.href}/`);
 }

@@ -296,6 +296,10 @@ describe("MovementsList", () => {
     expect(rows[0]).toHaveTextContent("Removed −2");
     expect(rows[0]).toHaveTextContent("38");
     expect(rows[0]).toHaveTextContent("INV/2026-27/00042");
+    expect(within(rows[0]!).getByRole("link", { name: "INV/2026-27/00042" })).toHaveAttribute(
+      "href",
+      `/business/${SHOP_ID}/bills/665f1c2a9b1e8a0055555555`,
+    );
     expect(rows[1]).toHaveTextContent("Damaged");
     expect(rows[1]).toHaveTextContent("Torn pack");
     expect(rows[2]).toHaveTextContent("Stock in");
