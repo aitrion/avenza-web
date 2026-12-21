@@ -191,3 +191,12 @@ export const acceptInvitationFormSchema = z
     message: "The passwords don't match.",
   });
 export type AcceptInvitationFormValues = z.input<typeof acceptInvitationFormSchema>;
+
+/**
+ * M1 contract amendment: accepting an invitation for an email that already has
+ * an account needs that account's password (unless the caller is signed in as it).
+ */
+export const acceptExistingInvitationFormSchema = z.object({
+  password: z.string().min(1, "Enter your password."),
+});
+export type AcceptExistingInvitationFormValues = z.input<typeof acceptExistingInvitationFormSchema>;

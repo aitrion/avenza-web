@@ -63,6 +63,7 @@ const CONTEXT_MESSAGES: Partial<Record<AuthErrorContext, Record<string, string>>
   },
   "accept-invitation": {
     not_found: "This invitation link isn't valid any more. It may have been used already.",
+    invalid_credentials: "That password is incorrect. Use the password of your AVENZA account.",
   },
 };
 

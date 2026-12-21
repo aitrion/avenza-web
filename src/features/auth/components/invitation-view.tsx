@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { MailX, Store } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,18 +21,22 @@ import { applyServerFieldErrors } from "../form-errors";
 import { useAcceptInvitationMutation, useCompleteSignIn, useMe } from "../hooks";
 import { authQueries } from "../queries";
 import {
+  acceptExistingInvitationFormSchema,
   acceptInvitationFormSchema,
   PASSWORD_MIN,
+  type AcceptExistingInvitationFormValues,
   type AcceptInvitationFormValues,
   type InvitationPreview,
 } from "../schemas";
+import { authPageQuery } from "./auth-links";
 
 const ROLE_LABEL = { owner: "Owner", employee: "Employee" } as const;
 
 /**
  * /invite/[token] (D6): preview the invitation, then either set up a new account
  * (name, optional phone, password) or, when the email already has an account,
- * accept with one tap. Either way the response signs the user in.
+ * confirm it with that account's password (one tap when already signed in as
+ * it). Either way the response signs the user in.
  */
 export function InvitationView({ token }: { token: string }) {
   const invitation = useQuery(authQueries.invitation(token));
@@ -77,17 +82,27 @@ function InvitationAccept({ token, invitation }: { token: string; invitation: In
   });
   const { errors } = form.formState;
 
-  async function submit(body: { token: string; name?: string; phone?: string; password?: string }) {
+  /** Resolves with the error (already shown) when accepting fails, or null. */
+  async function submit(body: {
+    token: string;
+    name?: string;
+    phone?: string;
+    password?: string;
+  }): Promise<unknown> {
     setFormError(null);
     try {
       const session = await accept.mutateAsync(body);
       setOpening(true);
       await completeSignIn(session, null);
+      return null;
     } catch (error) {
       setOpening(false);
+      // The existing-account form shows its own errors.
+      if (invitation.userExists && body.password !== undefined) return error;
       if (!applyServerFieldErrors(form.setError, error, ["name", "phone", "password"])) {
         setFormError(getAuthError(error, "accept-invitation").message);
       }
+      return error;
     }
   }
 
@@ -95,8 +110,9 @@ function InvitationAccept({ token, invitation }: { token: string; invitation: In
     submit({ token, name, password, ...(phone ? { phone } : {}) }),
   );
 
-  const signedInAsSomeoneElse =
-    me.data && me.data.email.toLowerCase() !== invitation.email.toLowerCase();
+  const signedInAsInvitee =
+    me.data !== undefined && me.data.email.toLowerCase() === invitation.email.toLowerCase();
+  const signedInAsSomeoneElse = me.data !== undefined && !signedInAsInvitee;
   const pending = accept.isPending || opening;
 
   return (
@@ -124,23 +140,32 @@ function InvitationAccept({ token, invitation }: { token: string; invitation: In
       ) : null}
 
       {invitation.userExists ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">
-            {invitation.email} already has an AVENZA account. Accept to add {invitation.shopName} to
-            it.
-          </p>
-          {formError ? <FormAlert>{formError}</FormAlert> : null}
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            disabled={pending}
-            aria-busy={pending || undefined}
-            onClick={() => void submit({ token })}
-          >
-            {pending ? "Accepting…" : "Accept invitation"}
-          </Button>
-        </div>
+        signedInAsInvitee ? (
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted-foreground">
+              You&apos;re signed in as {invitation.email}. Accept to add {invitation.shopName} to
+              your account.
+            </p>
+            {formError ? <FormAlert>{formError}</FormAlert> : null}
+            <Button
+              type="button"
+              size="lg"
+              className="w-full"
+              disabled={pending}
+              aria-busy={pending || undefined}
+              onClick={() => void submit({ token })}
+            >
+              {pending ? "Accepting…" : "Accept invitation"}
+            </Button>
+          </div>
+        ) : (
+          <ExistingAccountAccept
+            invitation={invitation}
+            pending={pending}
+            opening={opening}
+            onAccept={(password) => submit({ token, password })}
+          />
+        )
       ) : (
         <form
           noValidate
@@ -194,5 +219,75 @@ function InvitationAccept({ token, invitation }: { token: string; invitation: In
         </form>
       )}
     </div>
+  );
+}
+
+/**
+ * The email already has an AVENZA account: confirm it is theirs with its password
+ * (M1 contract amendment), so an invitation link alone can't add a shop to
+ * someone else's account.
+ */
+function ExistingAccountAccept({
+  invitation,
+  pending,
+  opening,
+  onAccept,
+}: {
+  invitation: InvitationPreview;
+  pending: boolean;
+  opening: boolean;
+  onAccept: (password: string) => Promise<unknown>;
+}) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<AcceptExistingInvitationFormValues>({
+    resolver: zodResolver(acceptExistingInvitationFormSchema),
+    defaultValues: { password: "" },
+  });
+  const { errors } = form.formState;
+
+  const onSubmit = form.handleSubmit(async ({ password }) => {
+    setFormError(null);
+    const error = await onAccept(password);
+    if (!error) return;
+    const info = getAuthError(error, "accept-invitation");
+    if (info.code === "invalid_credentials") {
+      form.setError("password", { type: "server", message: info.message }, { shouldFocus: true });
+    } else if (!applyServerFieldErrors(form.setError, error, ["password"])) {
+      setFormError(info.message);
+    }
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={onSubmit}
+      className="flex flex-col gap-5"
+      aria-label="Confirm your account"
+    >
+      <p className="text-sm text-muted-foreground">
+        {invitation.email} already has an AVENZA account. Enter its password to add{" "}
+        {invitation.shopName} to it.
+      </p>
+      <input type="hidden" name="username" autoComplete="username" value={invitation.email} />
+      <div className="flex flex-col gap-2">
+        <PasswordField
+          id="invite-existing-password"
+          label="Password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...form.register("password")}
+        />
+        <Link
+          href={`/forgot-password${authPageQuery({ email: invitation.email })}` as Route}
+          className="self-end rounded-md text-sm font-semibold text-primary-dark hover:underline"
+        >
+          Forgot password?
+        </Link>
+      </div>
+      {formError ? <FormAlert>{formError}</FormAlert> : null}
+      <SubmitButton pending={pending} pendingLabel={opening ? "Opening…" : "Accepting…"}>
+        Accept invitation
+      </SubmitButton>
+    </form>
   );
 }
