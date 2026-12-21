@@ -52,6 +52,11 @@ export interface ApiRequestOptions {
   skipAuthRefresh?: boolean;
 }
 
+/** Internal: how a successful body is read. `apiRequestBlob` sets "blob". */
+interface SendOptions extends ApiRequestOptions {
+  responseType?: "json" | "blob";
+}
+
 export interface ApiResponse<T> {
   data: T;
   status: number;
@@ -134,6 +139,27 @@ export async function apiRequestPage<S extends z.ZodType>(
   };
 }
 
+/**
+ * Fetches binary content (for example the shop's payment QR image) with the same
+ * headers, auth refresh and error normalisation as JSON calls. Errors still
+ * arrive as the JSON error envelope.
+ */
+export async function apiRequestBlob(path: string, options: ApiRequestOptions = {}): Promise<Blob> {
+  const raw = await send(path, { ...options, responseType: "blob" });
+  if (!isBlob(raw.body)) throw invalidResponse(raw);
+  return raw.body;
+}
+
+/** Duck-typed: test environments can have two Blob implementations. */
+function isBlob(value: unknown): value is Blob {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Blob).arrayBuffer === "function" &&
+    typeof (value as Blob).type === "string"
+  );
+}
+
 export function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   if (!path.startsWith("/")) {
     throw new TypeError(`API paths must start with "/": received "${path}"`);
@@ -146,14 +172,13 @@ export function buildUrl(path: string, query?: Record<string, QueryValue>): stri
   return `${API_BASE_PATH}${path}${search ? `?${search}` : ""}`;
 }
 
-async function send(
-  path: string,
-  options: ApiRequestOptions,
-  isRetry = false,
-): Promise<RawResponse> {
+async function send(path: string, options: SendOptions, isRetry = false): Promise<RawResponse> {
   const requestId = createRequestId();
   const headers = new Headers(options.headers);
-  headers.set("Accept", "application/json");
+  headers.set(
+    "Accept",
+    options.responseType === "blob" ? "image/*, application/json;q=0.9" : "application/json",
+  );
   headers.set("X-Request-ID", requestId);
   headers.set("X-Client", CLIENT_HEADER_VALUE);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
@@ -181,7 +206,7 @@ async function send(
 
     let body: unknown;
     try {
-      body = await readBody(response);
+      body = await readBody(response, options.responseType === "blob" && response.ok);
     } catch (error) {
       throw toTransportError(error, options.signal, timeout.timedOut(), responseRequestId);
     }
@@ -230,8 +255,9 @@ function toTransportError(
   });
 }
 
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(response: Response, asBlob = false): Promise<unknown> {
   if (response.status === 204) return undefined;
+  if (asBlob) return await response.blob();
   const text = await response.text();
   if (text.trim() === "") return undefined;
   try {

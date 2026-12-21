@@ -68,6 +68,40 @@ export const shopInvoiceSettingsSchema = z.object({
   showGstBreakup: z.boolean(),
 });
 
+export const bankDetailsSchema = z.object({
+  accountName: z.string(),
+  accountNumber: z.string(),
+  ifsc: z.string(),
+  bankName: z.string(),
+  branch: nullable(z.string()),
+});
+export type BankDetails = z.infer<typeof bankDetailsSchema>;
+
+/** M2 addendum: how customers can pay the shop directly. */
+export const paymentSettingsSchema = z.object({
+  acceptCash: z.boolean(),
+  acceptUpi: z.boolean(),
+  acceptBankTransfer: z.boolean(),
+  upiId: nullable(z.string()),
+  upiName: nullable(z.string()),
+  hasQrImage: z.boolean(),
+  qrImageUrl: nullable(z.string()),
+  bank: nullable(bankDetailsSchema),
+});
+export type PaymentSettings = z.infer<typeof paymentSettingsSchema>;
+
+/** What a shop without payment settings means (the field is additive in M2). */
+export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
+  acceptCash: true,
+  acceptUpi: false,
+  acceptBankTransfer: false,
+  upiId: null,
+  upiName: null,
+  hasQrImage: false,
+  qrImageUrl: null,
+  bank: null,
+};
+
 export const shopMarketplaceSchema = z.object({
   visible: z.boolean(),
   acceptsOrders: z.boolean(),
@@ -91,7 +125,14 @@ export const shopSchema = z.object({
   /** active && within validity. */
   isAccessible: z.boolean(),
   owner: shopOwnerSchema,
-  settings: z.object({ tax: shopTaxSettingsSchema, invoice: shopInvoiceSettingsSchema }),
+  settings: z.object({
+    tax: shopTaxSettingsSchema,
+    invoice: shopInvoiceSettingsSchema,
+    // Additive (M2 addendum): an older response without it means cash only.
+    payment: paymentSettingsSchema
+      .optional()
+      .transform((value) => value ?? DEFAULT_PAYMENT_SETTINGS),
+  }),
   marketplace: shopMarketplaceSchema,
   suspendedReason: nullable(z.string()),
   createdAt: z.string(),

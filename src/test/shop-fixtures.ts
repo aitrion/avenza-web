@@ -37,6 +37,16 @@ export function makeShop(overrides: Partial<Shop> = {}): Shop {
     settings: {
       tax: { gstRegistered: true, pricesIncludeTax: true, defaultTaxRateBps: 1800 },
       invoice: { prefix: "INV", footerNote: null, termsText: null, showGstBreakup: true },
+      payment: {
+        acceptCash: true,
+        acceptUpi: false,
+        acceptBankTransfer: false,
+        upiId: null,
+        upiName: null,
+        hasQrImage: false,
+        qrImageUrl: null,
+        bank: null,
+      },
     },
     marketplace: { visible: true, acceptsOrders: true, acceptsRequests: false },
     suspendedReason: null,

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { jsonResponse } from "@/test/render";
 
 import { configureAuth, resetAuthBridge } from "./auth-bridge";
-import { apiRequest, apiRequestPage, buildUrl, parseRetryAfter } from "./client";
+import { apiRequest, apiRequestBlob, apiRequestPage, buildUrl, parseRetryAfter } from "./client";
 import { ApiError } from "./errors";
 import { createRequestId } from "./request-id";
 
@@ -432,5 +432,36 @@ describe("parseRetryAfter", () => {
     expect(parseRetryAfter("Mon, 21 Dec 2026 09:00:00 GMT", now)).toBe(0);
     expect(parseRetryAfter("soon", now)).toBeUndefined();
     expect(parseRetryAfter(null, now)).toBeUndefined();
+  });
+});
+
+describe("apiRequestBlob", () => {
+  it("returns the bytes of a successful binary response", async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response("PNGDATA", { status: 200, headers: { "Content-Type": "image/png" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const blob = await apiRequestBlob("/shops/abc/settings/payment/qr");
+    expect(await blob.text()).toBe("PNGDATA");
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("Accept")).toContain("image/*");
+  });
+
+  it("normalises an error envelope", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(
+        async () =>
+          new Response(JSON.stringify({ error: { code: "not_found", message: "No QR." } }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+    await expect(apiRequestBlob("/shops/abc/settings/payment/qr")).rejects.toMatchObject({
+      code: "not_found",
+      status: 404,
+    });
   });
 });

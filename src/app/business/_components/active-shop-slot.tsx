@@ -3,7 +3,7 @@
 import { ArrowLeftRight, Store } from "lucide-react";
 import Link from "next/link";
 
-import { useActiveMembership } from "./use-active-membership";
+import { useActiveMembership } from "@/hooks/use-active-membership";
 
 /**
  * Always shows which shop the screen acts on, so staff who belong to several

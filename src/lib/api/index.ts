@@ -1,6 +1,7 @@
 export {
   API_BASE_PATH,
   apiRequest,
+  apiRequestBlob,
   apiRequestPage,
   buildUrl,
   parseRetryAfter,

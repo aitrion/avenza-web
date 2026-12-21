@@ -22,7 +22,7 @@ import { useMe } from "@/features/auth/hooks";
 import { firstName, formatToday, greeting } from "@/lib/format/date";
 
 import { isShopUsable } from "./shop-status";
-import { useActiveMembership } from "./use-active-membership";
+import { useActiveMembership } from "@/hooks/use-active-membership";
 
 const SOON = "Live with the shop dashboard";
 

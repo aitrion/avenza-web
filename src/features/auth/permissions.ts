@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   shopUpdate: "shop.update",
   shopSettingsTax: "shop.settings.tax",
   shopSettingsInvoice: "shop.settings.invoice",
+  shopSettingsPayment: "shop.settings.payment",
   staffView: "staff.view",
   staffManage: "staff.manage",
   catalogView: "catalog.view",

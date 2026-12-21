@@ -10,7 +10,7 @@ import { RequireAuth } from "@/features/auth/components/require-auth";
 
 import { ActiveShopSlot } from "./active-shop-slot";
 import { getBusinessNav } from "./nav-items";
-import { useActiveMembership } from "./use-active-membership";
+import { useActiveMembership } from "@/hooks/use-active-membership";
 
 const ROLE_LABEL = { owner: "Owner", employee: "Employee" } as const;
 
