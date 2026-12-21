@@ -1,5 +1,5 @@
-import { LoadingState } from "@/components/states";
+import { PageSpinner } from "@/components/states";
 
 export default function PlatformAdminLoading() {
-  return <LoadingState label="Loading page…" rows={6} />;
+  return <PageSpinner label="Loading page…" />;
 }

@@ -11,7 +11,7 @@ export interface AvailableNavItem {
   matchPrefix?: boolean;
 }
 
-/** A navigation entry for a section that is not built yet: shown, but not interactive. */
+/** A navigation entry for a section that is not built yet: shown with "Soon", not interactive. */
 export interface PlannedNavItem {
   status: "planned";
   label: string;
@@ -19,6 +19,12 @@ export interface PlannedNavItem {
 }
 
 export type NavItem = AvailableNavItem | PlannedNavItem;
+
+/** Sidebar section (the CustomerDashboard SIDEBAR grouping). The first group usually has no label. */
+export interface NavGroup {
+  label?: string;
+  items: readonly NavItem[];
+}
 
 export function isNavItemActive(item: AvailableNavItem, pathname: string): boolean {
   if (pathname === item.href) return true;

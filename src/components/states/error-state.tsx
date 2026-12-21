@@ -27,15 +27,17 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-start gap-3 rounded-lg border border-destructive/40 bg-card p-4",
+        "flex flex-col items-start gap-4 rounded-2xl border border-red-200 bg-red-50/60 p-5",
         className,
       )}
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-destructive" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-destructive">
+          <AlertTriangle aria-hidden="true" className="size-5" />
+        </span>
         <div className="flex flex-col gap-1">
-          <p className="font-semibold text-navy">{title}</p>
-          <p className="text-sm">{message}</p>
+          <p className="font-semibold text-foreground">{title}</p>
+          <p className="text-sm text-foreground">{message}</p>
           {requestId ? (
             <p className="text-xs text-muted-foreground">
               Reference: <span className="font-mono break-all">{requestId}</span>

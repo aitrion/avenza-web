@@ -10,11 +10,14 @@ export default function CustomerError({
   reset: () => void;
 }) {
   return (
-    <ErrorState
-      title="This page couldn't load"
-      message="Please try again."
-      requestId={error.digest}
-      onRetry={reset}
-    />
+    <div className="max-w-wrap container-px py-12">
+      <ErrorState
+        className="mx-auto max-w-xl"
+        title="This page couldn't load"
+        message="Please try again."
+        requestId={error.digest}
+        onRetry={reset}
+      />
+    </div>
   );
 }

@@ -37,6 +37,8 @@ export interface ApiErrorInit {
   message: string;
   details?: unknown;
   requestId?: string | undefined;
+  /** Seconds to wait before retrying, from `Retry-After` (429 rate_limited, 503). */
+  retryAfterSeconds?: number | undefined;
   cause?: unknown;
 }
 
@@ -47,6 +49,7 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly details: unknown;
   readonly requestId: string | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(init: ApiErrorInit) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
@@ -54,6 +57,7 @@ export class ApiError extends Error {
     this.code = init.code;
     this.details = init.details;
     this.requestId = init.requestId;
+    this.retryAfterSeconds = init.retryAfterSeconds;
   }
 
   /** Field-level errors for `validation_failed`; empty for every other code. */

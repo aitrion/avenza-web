@@ -16,14 +16,17 @@ import { createRequestId } from "./request-id";
  *
  * Requests go to the same-origin `/api/v1`, which Next.js proxies to the Go API
  * (see next.config.ts). Every call:
- * - sends `X-Request-ID` and, once auth exists, `Authorization: Bearer …`;
+ * - sends `X-Request-ID`, `X-Client: web` and, when signed in, `Authorization: Bearer …`;
  * - parses the success envelope with the caller's Zod schema;
  * - rejects with `ApiError` for every failure, normalised to the backend's error
  *   envelope (caller aborts are re-thrown unchanged so TanStack Query can cancel);
- * - on 401, joins a single in-flight token refresh and retries once.
+ * - on a 401 for an expired or missing access token, joins a single in-flight
+ *   token refresh and retries once.
  */
 
 export const API_BASE_PATH = "/api/v1";
+/** Sent on every request; the backend uses it to choose cookie (web) or body (mobile) refresh tokens. */
+export const CLIENT_HEADER_VALUE = "web";
 export const DEFAULT_TIMEOUT_MS = 20_000;
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -49,6 +52,11 @@ export interface ApiRequestOptions {
   skipAuthRefresh?: boolean;
 }
 
+/** Internal: how a successful body is read. `apiRequestBlob` sets "blob". */
+interface SendOptions extends ApiRequestOptions {
+  responseType?: "json" | "blob";
+}
+
 export interface ApiResponse<T> {
   data: T;
   status: number;
@@ -64,6 +72,33 @@ interface RawResponse {
   requestId: string;
   /** Parsed JSON, `undefined` for an empty body, or the `NOT_JSON` marker. */
   body: unknown;
+  /** From the `Retry-After` header (429 and 503), in seconds. */
+  retryAfterSeconds?: number | undefined;
+}
+
+/**
+ * 401 codes that mean "the access token is missing, invalid or expired", so a
+ * refresh can fix them. Domain 401s such as `invalid_credentials` (wrong current
+ * password) are final and must not trigger a refresh or a retry.
+ */
+const SESSION_ERROR_CODES = new Set(["unauthorized", "token_expired", "token_invalid"]);
+
+function isSessionError(body: unknown): boolean {
+  const envelope = errorEnvelopeSchema.safeParse(body);
+  return !envelope.success || SESSION_ERROR_CODES.has(envelope.data.error.code);
+}
+
+/** `Retry-After` is either delta-seconds or an HTTP date. Returns whole seconds, or undefined. */
+export function parseRetryAfter(
+  value: string | null,
+  now: number = Date.now(),
+): number | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  const date = Date.parse(trimmed);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, Math.ceil((date - now) / 1000));
 }
 
 const NOT_JSON = Symbol("not-json");
@@ -75,7 +110,8 @@ export async function apiRequest<S extends z.ZodType>(
   options: ApiRequestOptions = {},
 ): Promise<ApiResponse<z.output<S>>> {
   const raw = await send(path, options);
-  if (raw.status === 204) {
+  // 204, or a 202 with no body (POST /auth/resend-otp, /auth/forgot-password).
+  if (raw.status === 204 || raw.body === undefined) {
     const empty = schema.safeParse(undefined);
     if (!empty.success) throw invalidResponse(raw, empty.error);
     return { data: empty.data, status: raw.status, requestId: raw.requestId };
@@ -103,6 +139,27 @@ export async function apiRequestPage<S extends z.ZodType>(
   };
 }
 
+/**
+ * Fetches binary content (for example the shop's payment QR image) with the same
+ * headers, auth refresh and error normalisation as JSON calls. Errors still
+ * arrive as the JSON error envelope.
+ */
+export async function apiRequestBlob(path: string, options: ApiRequestOptions = {}): Promise<Blob> {
+  const raw = await send(path, { ...options, responseType: "blob" });
+  if (!isBlob(raw.body)) throw invalidResponse(raw);
+  return raw.body;
+}
+
+/** Duck-typed: test environments can have two Blob implementations. */
+function isBlob(value: unknown): value is Blob {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as Blob).arrayBuffer === "function" &&
+    typeof (value as Blob).type === "string"
+  );
+}
+
 export function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   if (!path.startsWith("/")) {
     throw new TypeError(`API paths must start with "/": received "${path}"`);
@@ -115,15 +172,15 @@ export function buildUrl(path: string, query?: Record<string, QueryValue>): stri
   return `${API_BASE_PATH}${path}${search ? `?${search}` : ""}`;
 }
 
-async function send(
-  path: string,
-  options: ApiRequestOptions,
-  isRetry = false,
-): Promise<RawResponse> {
+async function send(path: string, options: SendOptions, isRetry = false): Promise<RawResponse> {
   const requestId = createRequestId();
   const headers = new Headers(options.headers);
-  headers.set("Accept", "application/json");
+  headers.set(
+    "Accept",
+    options.responseType === "blob" ? "image/*, application/json;q=0.9" : "application/json",
+  );
   headers.set("X-Request-ID", requestId);
+  headers.set("X-Client", CLIENT_HEADER_VALUE);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
   const token = getAccessToken();
@@ -147,23 +204,29 @@ async function send(
 
     const responseRequestId = response.headers.get("X-Request-ID") ?? requestId;
 
+    let body: unknown;
+    try {
+      body = await readBody(response, options.responseType === "blob" && response.ok);
+    } catch (error) {
+      throw toTransportError(error, options.signal, timeout.timedOut(), responseRequestId);
+    }
+    const raw: RawResponse = {
+      status: response.status,
+      requestId: responseRequestId,
+      body,
+      retryAfterSeconds: parseRetryAfter(response.headers.get("Retry-After")),
+    };
+
     if (
       response.status === 401 &&
       !isRetry &&
       !options.skipAuthRefresh &&
+      isSessionError(body) &&
       canRefresh() &&
       (await refreshAccessToken())
     ) {
       return await send(path, options, true);
     }
-
-    let body: unknown;
-    try {
-      body = await readBody(response);
-    } catch (error) {
-      throw toTransportError(error, options.signal, timeout.timedOut(), responseRequestId);
-    }
-    const raw: RawResponse = { status: response.status, requestId: responseRequestId, body };
 
     if (response.ok || options.acceptStatuses?.includes(response.status)) {
       if (body === NOT_JSON) throw invalidResponse(raw);
@@ -192,8 +255,9 @@ function toTransportError(
   });
 }
 
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(response: Response, asBlob = false): Promise<unknown> {
   if (response.status === 204) return undefined;
+  if (asBlob) return await response.blob();
   const text = await response.text();
   if (text.trim() === "") return undefined;
   try {
@@ -213,6 +277,7 @@ function toApiError(raw: RawResponse): ApiError {
       message,
       details,
       requestId: requestId ?? raw.requestId,
+      retryAfterSeconds: raw.retryAfterSeconds,
     });
   }
   // Not the backend's envelope: typically the proxy could not reach the API.
@@ -225,6 +290,7 @@ function toApiError(raw: RawResponse): ApiError {
         ? FALLBACK_MESSAGES.service_unavailable
         : FALLBACK_MESSAGES.default,
     requestId: raw.requestId,
+    retryAfterSeconds: raw.retryAfterSeconds,
   });
 }
 

@@ -1,0 +1,138 @@
+const TIME_ZONE = "Asia/Kolkata";
+
+/** "16 December 2026" in Indian time. Accepts an RFC 3339 timestamp; returns "" when invalid. */
+export function formatLongDate(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: TIME_ZONE,
+  }).format(date);
+}
+
+/** "Wednesday, 16 December" in Indian time (dashboard heroes). */
+export function formatToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: TIME_ZONE,
+  }).format(now);
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening" in Indian time. */
+export function greeting(now: Date = new Date()): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-IN", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: TIME_ZONE,
+    }).format(now),
+  );
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+/** First word of a name, for greetings. */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? "";
+}
+
+/* -------------------------------------------------------------------------- */
+/* Calendar dates ("YYYY-MM-DD", as the API sends validity dates).            */
+/* -------------------------------------------------------------------------- */
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+function isoDateToUtc(value: string): number | null {
+  const match = ISO_DATE.exec(value);
+  if (!match) return null;
+  const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(time) ? null : time;
+}
+
+function utcToIsoDate(time: number): string {
+  return new Date(time).toISOString().slice(0, 10);
+}
+
+/** Today's date in India as "YYYY-MM-DD" (the validity calendar is Indian). */
+export function todayIsoDate(now: Date = new Date()): string {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: TIME_ZONE,
+  }).format(now);
+}
+
+/** "2026-12-21" + 30 → "2027-01-20". Returns the input unchanged when it is not a date. */
+export function addDaysToIsoDate(value: string, days: number): string {
+  const time = isoDateToUtc(value);
+  return time === null ? value : utcToIsoDate(time + days * DAY_MS);
+}
+
+/** Whole days from `from` to `to` (negative when `to` is earlier); null if either is invalid. */
+export function daysBetween(from: string, to: string): number | null {
+  const start = isoDateToUtc(from);
+  const end = isoDateToUtc(to);
+  if (start === null || end === null) return null;
+  return Math.round((end - start) / DAY_MS);
+}
+
+/** "21 Dec 2026" for "2026-12-21"; "" when invalid. Timezone-free: a date is a date. */
+export function formatIsoDate(value: string): string {
+  const time = isoDateToUtc(value);
+  if (time === null) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(time);
+}
+
+/** "21 Dec 2026, 4:05 pm" in Indian time for an RFC 3339 timestamp; "" when invalid. */
+export function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  }).format(date);
+}
+
+/** "21 Dec 2026" in Indian time for an RFC 3339 timestamp; "" when invalid. */
+export function formatShortDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: TIME_ZONE,
+  }).format(date);
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago", then the date. */
+export function formatRelativeTime(value: string, now: Date = new Date()): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const seconds = Math.round((now.getTime() - date.getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return formatShortDate(value);
+}

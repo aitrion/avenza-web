@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Business dashboard and POS shell (desktop and tablet first, phone drawer). */
+/** Business dashboard shell: sidebar on laptops, bottom bar on phones and tablets. */
 export default function BusinessLayout({ children }: { children: ReactNode }) {
   return <BusinessShell>{children}</BusinessShell>;
 }

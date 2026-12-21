@@ -1,5 +1,5 @@
-import { LoadingState } from "@/components/states";
+import { PageSpinner } from "@/components/states";
 
 export default function CustomerLoading() {
-  return <LoadingState label="Loading page…" rows={4} />;
+  return <PageSpinner label="Loading page…" className="min-h-[50dvh]" />;
 }

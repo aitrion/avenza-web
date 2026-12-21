@@ -98,3 +98,17 @@ describe("QueryState", () => {
     expect(screen.getByText("r-1")).toBeInTheDocument();
   });
 });
+
+describe("QueryState shop access", () => {
+  it("explains a suspended shop instead of a generic error", async () => {
+    renderWithQueryClient(
+      <QueryStateHarness
+        queryFn={() =>
+          Promise.reject(new ApiError({ status: 403, code: "shop_inactive", message: "x" }))
+        }
+      />,
+    );
+    expect(await screen.findByText("This shop is not active")).toBeInTheDocument();
+    expect(screen.getByText(/suspended/)).toBeInTheDocument();
+  });
+});

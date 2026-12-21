@@ -2,25 +2,43 @@
 
 ## One app, three areas
 
-| Area           | Route                                        | Layout                                                                                                                                       | Navigation                                |
-| -------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Customer       | `src/app/(customer)` → `/`                   | Mobile-first: sticky top header; inline nav from `md`; bottom tab bar on phones (safe-area aware)                                            | `(customer)/_components/nav-items.ts`     |
-| Business       | `src/app/business` → `/business`             | `SidebarShell`: navy sidebar (full on desktop, icon rail when collapsed, slide-in sheet on phones), sticky top bar with the active-shop slot | `business/_components/nav-items.ts`       |
-| Platform admin | `src/app/platform-admin` → `/platform-admin` | Same `SidebarShell`, labelled "Platform admin" so it is never confused with a shop                                                           | `platform-admin/_components/nav-items.ts` |
+| Area             | Route                                                                                                                          | Layout                                                                                     | Guard                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Public           | `src/app/(customer)` → `/`, `/shops`, `/about`, `/contact`                                                                     | `SiteHeader` + `SiteFooter`. Mobile-first; sheet menu on phones                            | none                                                                            |
+| Auth pages       | `src/app/(customer)/(auth)` → `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/invite/[token]` | Centred `AuthCard` inside the public layout                                                | `GuestOnly` on login, register and verify-email (signed-in users are sent home) |
+| Customer account | `src/app/(customer)/account`                                                                                                   | `DashboardShell` (sidebar from `lg`, bottom bar below)                                     | `RequireAuth requirement="signed-in"`                                           |
+| Business         | `src/app/business` → `/business`                                                                                               | `DashboardShell` with the active-shop slot. Nav: `business/_components/nav-items.ts`       | `RequireAuth requirement="shop-member"`                                         |
+| Platform admin   | `src/app/platform-admin` → `/platform-admin`                                                                                   | `DashboardShell` labelled "Platform admin". Nav: `platform-admin/_components/nav-items.ts` | `RequireAuth requirement="super-admin"`                                         |
 
-- Each area has its own `layout.tsx`, `loading.tsx`, `error.tsx` and metadata title template. Business and platform admin are `noindex`.
-- Nav items are typed (`src/components/layout/types.ts`): `available` items link to a built page; `planned` items are shown but not interactive, with a visible "Planned" label. They become links as their phase lands.
-- Area shells that pass nav items are client components (`business-shell.tsx`, `platform-admin-shell.tsx`) because nav items contain icon components, which cannot be passed from a server component as props.
-- Auth guards per area arrive with the identity phase. Until then the areas are open placeholders with no data.
+- Each area has its own `layout.tsx`, `loading.tsx`, `error.tsx` and metadata title template. Business, platform admin, account and invitation pages are `noindex`.
+- Nav items are typed (`src/components/layout/types.ts`) and grouped (`NavGroup`). `available` items link to a built page; `planned` items show a "Soon" chip and are not links. They become links as their milestone lands.
+- Business nav (`getBusinessNav(shopId, membership)`): Dashboard, Your shops; Sell (New bill, Bills, Customers, Khata); Stock (Products, Inventory); Online (Orders); Your shop (Employees, Reports, Shop settings). Each item names the permissions that show it (for example Employees needs `staff.view`, Shop settings `shop.view`, Reports `report.view`); items and empty groups the membership can't use are hidden. Usability only: the API authorises. Without an active shop only "Your shops" is shown.
+- Admin nav: Dashboard; Manage (Shops, Customers); Platform (Settings, Audit log).
+- Area shells are client components because nav items contain icon components, which cannot be passed from a server component as props.
 
 ### Business routes and the active shop
 
 Shop-scoped screens live under **`/business/[shopId]/…`**, mirroring the API's `/shops/{shopId}/…`.
 
 - The active shop is explicit in every URL: deep links work, refresh keeps context, and two tabs can work on two different shops without leaking state.
-- `/business` is the shop picker. Once sign-in exists it lists memberships (`GET /me/memberships`).
-- `/business/[shopId]` exists as a placeholder to fix the route shape. It validates the ID format only; the backend decides access.
-- The top bar's `ActiveShopSlot` always shows the active shop ("None selected" today).
+- `/business` is the shop picker: it lists `GET /me/memberships` with each shop's status.
+- `/business/[shopId]` is the shop dashboard (placeholder KPIs until M5). It validates the ID format and shows a permission-denied state when the shop is not in the user's memberships. The backend decides access.
+- `/business/[shopId]/settings` (tabs Profile, GST & tax, Invoice, Marketplace, and Payments for `shop.settings.payment`) and `/business/[shopId]/employees` (+ `/[membershipId]`). There is no single-employee endpoint, so the detail page reads the shop's employee list.
+- Catalogue and stock (M3): `/business/[shopId]/products` (list), `/products/new`, `/products/[productId]` (detail with stock and recent movements), `/products/[productId]/edit`, `/products/categories`, `/business/[shopId]/inventory` (summary, low-stock alerts, stock table) and `/inventory/movements`. See "Catalogue and inventory" below.
+- Inactive shops: the shell shows `ShopAccessBanner` above every business page when the membership is suspended, pending setup or outside its validity (`shopValid: false`). `useShopAccessWatcher` subscribes to the query and mutation caches; a `shop_inactive` or `shop_expired` error refetches memberships (at most every 10 s), so the banner appears without a reload. `QueryState` renders those codes as "This shop is not active".
+- The top bar's `ActiveShopSlot` shows the active shop's name and a "Switch" link when the user has several shops.
+
+## Catalogue and inventory (`src/features/catalog`, `src/features/inventory`)
+
+Built to the M3 contract in `avenza/V1_BUILD_SPEC.md`.
+
+- **Access.** `catalogAccess(membership)` (`features/catalog/access.ts`) turns permissions into flags: `catalog.view` and `inventory.view` (employees, D2) see lists and details; `catalog.manage` adds and edits products and categories; `catalog.price.update` edits price and tax fields of an existing product (they render read-only and are never sent without it); `catalog.cost.view` shows purchase prices and stock value; `inventory.stock_in` and `inventory.adjust` show the stock dialogs. Usability only: the API authorises.
+- **Money and tax.** Forms take rupees as text; `rupeesToPaise` (string-based, `lib/format/money.ts`) converts at the schema boundary, so no float reaches a payload. GST is chosen from `GST_RATE_PERCENTS` and sent as bps. Displayed prices are the server's.
+- **Create and edit.** The product form schema (`productFormSchema(mode)`) outputs paise, bps and `null` for blanks. `toCreateProductBody` omits blank fields (a blank SKU is generated by the server). `toUpdateProductBody` diffs against the loaded product, sends only changed fields (`null` clears) plus `version`; a 409 `conflict` shows "changed by someone else" with a reload that refetches and remounts the form. `sku_taken` / `barcode_taken` land on their fields. The barcode field swallows Enter so a scanner never submits the form.
+- **Stock.** Stock changes only through `stock-in` and `adjust`. A count sends `countedQuantity`; damage and expiry send a negative `delta`; "other" adds or removes with a note. The dialog blocks going below zero and shows `details.available` from `insufficient_stock`.
+- **Cache.** Keys live under `["shops", shopId, "products" | "categories" | "inventory"]`. Every product or stock write stores the returned product in its detail query and invalidates product lists, categories (counts) and everything under `inventory` (summary, low stock, movements).
+- **ProductSearchCombobox** (`features/catalog/components/product-search-combobox.tsx`): WAI-ARIA combobox with a debounced search of active products and, on Enter without a highlighted option, an exact barcode/SKU lookup (`GET …/products/lookup?code=`). It never submits a surrounding form and can clear itself after each pick. Built for the POS bill page (M4); the movements page uses it as a product filter.
+- **No product images in V1** (founder decision): products show an initials tile toned by category (`ProductThumb`).
 
 ## API proxy
 
@@ -39,13 +57,14 @@ Trade-offs and follow-ups:
 
 The single HTTP client. ESLint forbids `fetch` anywhere else.
 
-| File             | Role                                                                                                                                                                                                                                                                                          |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client.ts`      | `apiRequest(path, schema, options)` and `apiRequestPage(path, itemSchema, options)`. Base path `/api/v1`, JSON headers, `X-Request-ID`, optional `Idempotency-Key`, bearer token from the auth bridge, timeout, envelope parsing with Zod, error normalisation, single 401 refresh-and-retry. |
-| `envelope.ts`    | Zod schemas for `{ data }`, `{ data, meta }`, `{ error }`, `FieldError`, `PageMeta`. Unknown fields are stripped, as the API conventions require.                                                                                                                                             |
-| `errors.ts`      | `ApiError` (`status`, `code`, `message`, `details`, `requestId`, `fieldErrors`), `getFieldErrors()` for React Hook Form, fallback codes and user-safe messages.                                                                                                                               |
-| `request-id.ts`  | UUID v4 request IDs, with a fallback for non-secure contexts (tablets on a LAN IP).                                                                                                                                                                                                           |
-| `auth-bridge.ts` | The seam for the auth phase: `configureAuth({ getAccessToken, refresh })`. Concurrent 401s share one in-flight refresh. Nothing is registered yet.                                                                                                                                            |
+| File             | Role                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.ts`      | `apiRequest(path, schema, options)`, `apiRequestPage(path, itemSchema, options)` and `apiRequestBlob(path, options)` (binary responses such as the shop's UPI QR image). Base path `/api/v1`, JSON headers, `X-Request-ID`, optional `Idempotency-Key`, bearer token from the auth bridge, timeout, envelope parsing with Zod, error normalisation, single 401 refresh-and-retry. |
+| `messages.ts`    | `describeApiError(error, overrides)`: the user-facing message for a code; `isShopAccessError` for `shop_inactive` / `shop_expired`.                                                                                                                                                                                                                                               |
+| `envelope.ts`    | Zod schemas for `{ data }`, `{ data, meta }`, `{ error }`, `FieldError`, `PageMeta`. Unknown fields are stripped, as the API conventions require.                                                                                                                                                                                                                                 |
+| `errors.ts`      | `ApiError` (`status`, `code`, `message`, `details`, `requestId`, `fieldErrors`), `getFieldErrors()` for React Hook Form, fallback codes and user-safe messages.                                                                                                                                                                                                                   |
+| `request-id.ts`  | UUID v4 request IDs, with a fallback for non-secure contexts (tablets on a LAN IP).                                                                                                                                                                                                                                                                                               |
+| `auth-bridge.ts` | The seam to the auth feature: `configureAuth({ getAccessToken, refresh })`, registered by `src/features/auth/session.ts`. Concurrent 401s share one in-flight refresh.                                                                                                                                                                                                            |
 
 Errors:
 
@@ -53,18 +72,36 @@ Errors:
 - Non-envelope errors are mapped by status (5xx → `service_unavailable`).
 - Client-only codes: `network_error` (no response), `timeout`, `invalid_response` (schema mismatch). The server never sends them.
 - Caller aborts (TanStack Query cancellation) are re-thrown unchanged.
+- `Retry-After` (delta-seconds or HTTP date) is parsed onto `ApiError.retryAfterSeconds`.
+- A 401 triggers refresh-and-retry only for session codes (`unauthorized`, `token_expired`, `token_invalid`) or a non-envelope body. Domain 401s such as `invalid_credentials` are final.
+- A 2xx with an empty body (202 from `resend-otp` and `forgot-password`) is treated like 204.
+- Every request sends `X-Client: web`.
 - `acceptStatuses` handles the one known non-2xx success: `GET /health` answers 503 with `{ data }` when the database is down.
 
 Server-side calls (for example, rendering public marketplace pages on the server) will use a separate server-only client that calls `API_ORIGIN` directly. Not built yet.
 
+## Auth session (`src/features/auth`)
+
+Built to the M1 auth contract in `avenza/V1_BUILD_SPEC.md`.
+
+- **Tokens.** The access token (15 min JWT) lives only in memory, in a vanilla Zustand store (`session-store.ts`) that the API client reads through the auth bridge. The refresh token is the httpOnly `avenza_rt` cookie scoped to `/api/v1/auth`; JavaScript never sees it, and `authSessionSchema` strips `refreshToken` if it ever appears in a body. Nothing auth-related touches localStorage or sessionStorage.
+- **Restore on load.** `AuthProvider` (in `src/app/providers.tsx`) installs the bridge and calls `restoreSession()`, which sends `POST /auth/refresh` with `X-Requested-With: avenza-web` and `X-Client: web` and no body. Status moves from `restoring` to `authenticated` (user seeded into the `me` query), `anonymous` (401 or other definitive 4xx) or `unavailable` (network failure, 5xx, 408, 429: guards show "We couldn't check your session" with a retry, and nobody is signed out because of a blip).
+- **Refresh on 401.** The API client asks the bridge to refresh; concurrent 401s share one in-flight refresh, then each request retries exactly once. If the refresh fails definitively, the session is cleared, cached user data is dropped, and the guard redirects to `/login?from=…`.
+- **Across tabs.** Refresh tokens rotate and the backend revokes the whole session family if a rotated token is reused. Refreshes are therefore serialised across tabs with the Web Locks API (`navigator.locks`); a second tab waits and then sends the cookie the first one received. Browsers without Web Locks fall back to per-tab single-flight.
+- **Late results.** A generation counter is bumped on every sign-in and sign-out; a refresh result that arrives after either is ignored.
+- **Sign-in.** Login, verify-email and accept-invitation all return an `AuthSession`; `useCompleteSignIn` stores it, loads memberships and navigates with `getPostLoginPath`: a safe, permitted `?from=` wins; otherwise super admin → `/platform-admin`, one membership → `/business/{shopId}`, several → `/business`, else `/account`.
+- **Sign-out.** `POST /auth/logout` (and `logout-all` for "everywhere"), best effort, then the session is cleared, the query cache emptied and the page reloaded with `window.location.replace`, so no in-memory state or bfcache page survives.
+- **Guards.** `decideAccess` in `guard.ts` is a pure function used by `RequireAuth`. It renders the shared loading, error and permission-denied states. Guards are for usability; the backend authorises every request.
+- **Errors.** `getAuthError(error, context)` maps contract codes to friendly copy, including `rate_limited` and `otp_resend_cooldown` with the `Retry-After` wait. Backend `validation_failed` field errors go onto the matching form fields.
+
 ## State
 
-| Kind               | Where                          | Rule                                                                                                                                                          |
-| ------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Server data        | TanStack Query                 | Never copied into Zustand. Query keys follow `docs/CONVENTIONS.md`.                                                                                           |
-| Small client state | Zustand stores in `src/stores` | Store factory + context provider (one store per tab, nothing shared between server requests). Persisted stores use `skipHydration` and rehydrate after mount. |
-| Form state         | React Hook Form + Zod          | Schemas live with the feature; backend field errors map onto form fields.                                                                                     |
-| Tokens             | Memory only (auth phase)       | Never in localStorage or Zustand persistence.                                                                                                                 |
+| Kind               | Where                                          | Rule                                                                                                                                                          |
+| ------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server data        | TanStack Query                                 | Never copied into Zustand. Query keys follow `docs/CONVENTIONS.md`.                                                                                           |
+| Small client state | Zustand stores in `src/stores`                 | Store factory + context provider (one store per tab, nothing shared between server requests). Persisted stores use `skipHydration` and rehydrate after mount. |
+| Form state         | React Hook Form + Zod                          | Schemas live with the feature; backend field errors map onto form fields.                                                                                     |
+| Tokens             | Memory only (`features/auth/session-store.ts`) | Access token in memory; refresh token in the httpOnly cookie. Never in localStorage or Zustand persistence.                                                   |
 
 QueryClient defaults (`src/lib/query/query-client.ts`): `staleTime` 30 s; queries retry up to 2 times only for `network_error`, `timeout`, 429 and 5xx; mutations never retry automatically.
 
@@ -73,7 +110,7 @@ QueryClient defaults (`src/lib/query/query-client.ts`): `staleTime` 30 s; querie
 - The frontend never enforces security. Hiding UI by permission is for usability; the backend is authoritative and every data view has a permission-denied state for 403s.
 - No secrets in the client: there are no `NEXT_PUBLIC_*` variables. `API_ORIGIN` is validated at startup.
 - Prices, taxes and totals are never computed on the client. `formatPaise` only formats server values.
-- Response headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, a restrictive `Permissions-Policy`, no `X-Powered-By`. A full Content-Security-Policy with nonces is a later task. If camera-based barcode scanning is ever added to POS, `Permissions-Policy` must allow `camera=(self)`.
+- Response headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` with `frame-ancestors 'none'`, a restrictive `Permissions-Policy` (`camera=()`, `microphone=()` and so on, but `geolocation=(self)` so shop forms can offer "Use my location"; the browser asks only when the button is pressed), no `X-Powered-By`. A full Content-Security-Policy with nonces is a later task. If camera-based barcode scanning is ever added to POS, `Permissions-Policy` must allow `camera=(self)`.
 
 ## Known behaviour
 
