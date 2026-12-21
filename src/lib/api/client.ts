@@ -5,6 +5,7 @@ import {
   dataEnvelopeSchema,
   errorEnvelopeSchema,
   pageEnvelopeSchema,
+  pageMetaSchema,
   type PageMeta,
 } from "./envelope";
 import { ApiError, fallbackCodeForStatus, FALLBACK_MESSAGES } from "./errors";
@@ -134,6 +135,52 @@ export async function apiRequestPage<S extends z.ZodType>(
   return {
     data: parsed.data.data as z.output<S>[],
     meta: parsed.data.meta,
+    status: raw.status,
+    requestId: raw.requestId,
+  };
+}
+
+/**
+ * Fetches a paginated list that carries an extra top-level object next to
+ * `data` and `meta`, such as GET …/bills and GET …/khata (`summary`).
+ */
+export async function apiRequestPageWithSummary<S extends z.ZodType, U extends z.ZodType>(
+  path: string,
+  itemSchema: S,
+  summarySchema: U,
+  options: ApiRequestOptions = {},
+): Promise<ApiPageResponse<z.output<S>> & { summary: z.output<U> }> {
+  const raw = await send(path, options);
+  const parsed = pageEnvelopeSchema(itemSchema)
+    .extend({ summary: summarySchema })
+    .safeParse(raw.body);
+  if (!parsed.success) throw invalidResponse(raw, parsed.error);
+  const body = parsed.data as { data: z.output<S>[]; meta: PageMeta; summary: z.output<U> };
+  return {
+    data: body.data,
+    meta: body.meta,
+    summary: body.summary,
+    status: raw.status,
+    requestId: raw.requestId,
+  };
+}
+
+/**
+ * Fetches `{ data: T, meta }`: a single object with pagination metadata, such as
+ * GET …/customers/{id}/khata (`{ account, entries }` + meta for the entries).
+ */
+export async function apiRequestWithMeta<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  options: ApiRequestOptions = {},
+): Promise<ApiResponse<z.output<S>> & { meta: PageMeta }> {
+  const raw = await send(path, options);
+  const parsed = dataEnvelopeSchema(schema).extend({ meta: pageMetaSchema }).safeParse(raw.body);
+  if (!parsed.success) throw invalidResponse(raw, parsed.error);
+  const body = parsed.data as { data: z.output<S>; meta: PageMeta };
+  return {
+    data: body.data,
+    meta: body.meta,
     status: raw.status,
     requestId: raw.requestId,
   };
