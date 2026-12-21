@@ -3,24 +3,42 @@
 import { ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { SidebarShell } from "@/components/layout/sidebar-shell";
+import { DashboardShell, IdentityCard } from "@/components/layout/dashboard-shell";
+import { AccountMenu } from "@/features/auth/components/account-menu";
+import { RequireAuth } from "@/features/auth/components/require-auth";
+import { useMe } from "@/features/auth/hooks";
 
-import { platformAdminNavItems } from "./nav-items";
+import { platformAdminBottomItems, platformAdminNavGroups } from "./nav-items";
 
-/** Client wrapper: nav items hold icon components, which cannot cross the server/client boundary as props. */
+/** Super Admin console: needs platformRole super_admin (usability only; the API enforces). */
 export function PlatformAdminShell({ children }: { children: ReactNode }) {
   return (
-    <SidebarShell
+    <RequireAuth requirement="super-admin" fullPage>
+      <PlatformAdminChrome>{children}</PlatformAdminChrome>
+    </RequireAuth>
+  );
+}
+
+function PlatformAdminChrome({ children }: { children: ReactNode }) {
+  const me = useMe();
+  return (
+    <DashboardShell
       areaLabel="Platform admin"
-      navItems={platformAdminNavItems}
+      homeHref="/platform-admin"
+      identity={
+        me.data ? <IdentityCard name={me.data.name || me.data.email} detail="Super Admin" /> : null
+      }
+      groups={platformAdminNavGroups}
+      bottomItems={platformAdminBottomItems}
       headerSlot={
-        <p className="flex items-center gap-2 text-sm font-semibold text-navy">
+        <p className="hidden items-center gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-800 sm:flex">
           <ShieldCheck aria-hidden="true" className="size-4" />
           Platform administration
         </p>
       }
+      userMenu={<AccountMenu />}
     >
       {children}
-    </SidebarShell>
+    </DashboardShell>
   );
 }

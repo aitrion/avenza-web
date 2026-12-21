@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { BrandWordmark } from "@/components/layout/brand-wordmark";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { PageHeader } from "@/components/layout/page-header";
 import { HealthStatusCard } from "@/features/health/components/health-status-card";
 
@@ -18,7 +18,7 @@ export default function StatusPage() {
       <header className="border-b bg-card">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-4">
           <Link href="/" aria-label="AVENZA home">
-            <BrandWordmark />
+            <BrandLogo />
           </Link>
           <Link
             href="/"

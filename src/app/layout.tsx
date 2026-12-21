@@ -14,7 +14,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: { default: "AVENZA", template: "%s · AVENZA" },
   description:
-    "Shop at local stores near you and pick up your order. Billing and inventory for shops.",
+    "Your local shops, online. Find shops by PIN code, compare prices, order for pickup and keep every bill and khata in one account. Billing, inventory and khata for shop owners.",
   applicationName: "AVENZA",
 };
 
@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#14213D",
+  themeColor: "#0A7BBF",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className="min-h-dvh font-sans">
         <a
           href="#main-content"
-          className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          className="sr-only z-[100] rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground shadow-brand focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
           Skip to main content
         </a>
