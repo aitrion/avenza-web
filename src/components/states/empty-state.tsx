@@ -10,27 +10,33 @@ interface EmptyStateProps {
   icon?: LucideIcon;
   /** Usually a primary action, e.g. "Add product". */
   action?: ReactNode;
+  /** Smaller, tinted version for use inside a dashboard card. */
+  compact?: boolean;
   className?: string;
 }
 
-/** A successful load that returned nothing. */
+/** A successful load that returned nothing (jai-mata-di `Empty`). */
 export function EmptyState({
   title,
   description,
   icon: Icon = Inbox,
   action,
+  compact = false,
   className,
 }: EmptyStateProps) {
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-3 rounded-lg border border-dashed bg-card px-4 py-10 text-center",
+        "flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-200 text-center",
+        compact ? "bg-slate-50/60 px-4 py-6" : "bg-card px-6 py-12",
         className,
       )}
     >
-      <Icon aria-hidden="true" className="size-8 text-muted-foreground" />
-      <div className="flex flex-col gap-1">
-        <p className="font-semibold text-navy">{title}</p>
+      <span className="flex size-12 items-center justify-center rounded-full bg-accent text-primary-dark shadow-sm">
+        <Icon aria-hidden="true" className="size-6" />
+      </span>
+      <div className="flex max-w-md flex-col gap-1">
+        <p className="font-semibold text-foreground">{title}</p>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {action}
