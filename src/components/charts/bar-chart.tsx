@@ -68,7 +68,7 @@ export function BarChart({
 
   return (
     <figure className={cn("flex flex-col", className)}>
-      <div className="relative flex min-h-44 flex-1 flex-col sm:min-h-52">
+      <div className="relative flex min-h-44 flex-1 flex-col sm:min-h-64">
         <div className="relative flex-1">
           <div
             aria-hidden="true"

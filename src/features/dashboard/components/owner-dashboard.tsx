@@ -223,7 +223,8 @@ function OwnerDashboardBody({
         />
       </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+      {/* items-start: the chart keeps its own height instead of stretching to the quick actions. */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3 lg:items-start">
         {newShop ? (
           <DashCard className="lg:col-span-2" delay={360}>
             <CardTitle title="Sales overview" hint="Last 30 days, completed bills" />
