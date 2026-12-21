@@ -8,9 +8,13 @@ import { DashboardShell, IdentityCard } from "@/components/layout/dashboard-shel
 import { AccountMenu } from "@/features/auth/components/account-menu";
 import { RequireAuth } from "@/features/auth/components/require-auth";
 
+import { useActiveMembership } from "@/hooks/use-active-membership";
+
 import { ActiveShopSlot } from "./active-shop-slot";
 import { getBusinessNav } from "./nav-items";
-import { useActiveMembership } from "@/hooks/use-active-membership";
+import { ShopAccessBanner } from "./shop-access-banner";
+import { isShopUsable } from "./shop-status";
+import { useShopAccessWatcher } from "./use-shop-access-watcher";
 
 const ROLE_LABEL = { owner: "Owner", employee: "Employee" } as const;
 
@@ -25,7 +29,8 @@ export function BusinessShell({ children }: { children: ReactNode }) {
 
 function BusinessChrome({ children }: { children: ReactNode }) {
   const { shopId, membership } = useActiveMembership();
-  const { groups, bottom } = getBusinessNav(shopId);
+  const { groups, bottom } = getBusinessNav(shopId, membership);
+  useShopAccessWatcher();
 
   return (
     <DashboardShell
@@ -37,7 +42,7 @@ function BusinessChrome({ children }: { children: ReactNode }) {
             name={membership.shopName}
             detail={ROLE_LABEL[membership.role]}
             badge={
-              membership.shopStatus !== "active" || !membership.shopValid ? (
+              !isShopUsable(membership) ? (
                 <StatusBadge tone="warning" icon={null} className="text-[10px]">
                   Inactive
                 </StatusBadge>
@@ -51,6 +56,7 @@ function BusinessChrome({ children }: { children: ReactNode }) {
       headerSlot={<ActiveShopSlot />}
       userMenu={<AccountMenu />}
     >
+      {membership ? <ShopAccessBanner membership={membership} /> : null}
       {children}
     </DashboardShell>
   );

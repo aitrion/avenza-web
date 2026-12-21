@@ -15,69 +15,133 @@ import {
 import type { Route } from "next";
 
 import type { BottomNavItem } from "@/components/layout/bottom-nav";
-import type { NavGroup } from "@/components/layout/types";
+import type { NavGroup, NavItem } from "@/components/layout/types";
+import { hasPermission, PERMISSIONS } from "@/features/auth/permissions";
+import type { Membership } from "@/features/auth/schemas";
+
+/** A nav item shown only to members holding any of `anyOf`. */
+type Gated<T> = T & { anyOf: readonly string[] };
+
+function visible<T>(
+  items: readonly Gated<T>[],
+  membership: Pick<Membership, "permissions"> | undefined,
+): T[] {
+  return items
+    .filter(({ anyOf }) => anyOf.some((permission) => hasPermission(membership, permission)))
+    .map(({ anyOf: _anyOf, ...item }) => item as T);
+}
+
+const BILLS = [PERMISSIONS.billViewOwn, PERMISSIONS.billViewAll];
 
 /**
- * Business navigation, grouped like the V1 plan's owner sections. Shop-scoped
- * sections live under /business/[shopId]/…; each becomes a link as its milestone
- * lands (bills and khata M4, products and inventory M3, orders M6, employees and
- * settings M2, reports M5).
+ * Business navigation, grouped like the V1 plan's owner sections and filtered
+ * by the active membership's permissions (D1; usability only, the API
+ * authorises). Shop-scoped sections live under /business/[shopId]/…; planned
+ * ones become links as their milestone lands (bills and khata M4, products and
+ * inventory M3, orders M6, reports M5). Without an active shop only "Your
+ * shops" is offered.
  */
-export function getBusinessNav(shopId: string | null): {
-  groups: NavGroup[];
-  bottom: BottomNavItem[];
-} {
-  const dashboard = shopId
-    ? ({
-        status: "available",
-        label: "Dashboard",
-        icon: LayoutDashboard,
-        href: `/business/${shopId}` as Route,
-      } as const)
-    : ({ status: "planned", label: "Dashboard", icon: LayoutDashboard } as const);
+export function getBusinessNav(
+  shopId: string | null,
+  membership: Pick<Membership, "permissions"> | undefined,
+): { groups: NavGroup[]; bottom: BottomNavItem[] } {
+  const yourShops = {
+    status: "available",
+    label: "Your shops",
+    icon: Store,
+    href: "/business",
+  } as const satisfies NavItem;
 
-  const groups: NavGroup[] = [
-    {
-      items: [
-        dashboard,
-        { status: "available", label: "Your shops", icon: Store, href: "/business" },
-      ],
-    },
+  if (!shopId || !membership) {
+    return {
+      groups: [{ items: [yourShops] }],
+      bottom: [{ status: "available", label: "Shops", icon: Store, href: "/business" }],
+    };
+  }
+
+  const base = `/business/${shopId}`;
+  const dashboard = {
+    status: "available",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    href: base as Route,
+  } as const satisfies NavItem;
+
+  const sections: { label: string; items: Gated<NavItem>[] }[] = [
     {
       label: "Sell",
       items: [
-        { status: "planned", label: "New bill", icon: ScanBarcode },
-        { status: "planned", label: "Bills", icon: ReceiptText },
-        { status: "planned", label: "Customers", icon: Users },
-        { status: "planned", label: "Khata", icon: BookOpenCheck },
+        {
+          status: "planned",
+          label: "New bill",
+          icon: ScanBarcode,
+          anyOf: [PERMISSIONS.billCreate],
+        },
+        { status: "planned", label: "Bills", icon: ReceiptText, anyOf: BILLS },
+        { status: "planned", label: "Customers", icon: Users, anyOf: [PERMISSIONS.customerView] },
+        { status: "planned", label: "Khata", icon: BookOpenCheck, anyOf: [PERMISSIONS.khataView] },
       ],
     },
     {
       label: "Stock",
       items: [
-        { status: "planned", label: "Products", icon: Package },
-        { status: "planned", label: "Inventory", icon: Boxes },
+        { status: "planned", label: "Products", icon: Package, anyOf: [PERMISSIONS.catalogView] },
+        { status: "planned", label: "Inventory", icon: Boxes, anyOf: [PERMISSIONS.inventoryView] },
       ],
     },
     {
       label: "Online",
-      items: [{ status: "planned", label: "Orders", icon: ClipboardList }],
+      items: [
+        { status: "planned", label: "Orders", icon: ClipboardList, anyOf: [PERMISSIONS.orderView] },
+      ],
     },
     {
       label: "Your shop",
       items: [
-        { status: "planned", label: "Employees", icon: UserCog },
-        { status: "planned", label: "Reports", icon: BarChart3 },
-        { status: "planned", label: "Shop settings", icon: Settings },
+        {
+          status: "available",
+          label: "Employees",
+          icon: UserCog,
+          href: `${base}/employees` as Route,
+          matchPrefix: true,
+          anyOf: [PERMISSIONS.staffView],
+        },
+        { status: "planned", label: "Reports", icon: BarChart3, anyOf: [PERMISSIONS.reportView] },
+        {
+          status: "available",
+          label: "Shop settings",
+          icon: Settings,
+          href: `${base}/settings` as Route,
+          matchPrefix: true,
+          anyOf: [PERMISSIONS.shopView],
+        },
       ],
     },
   ];
 
+  const groups: NavGroup[] = [
+    { items: [dashboard, yourShops] },
+    ...sections
+      .map(({ label, items }) => ({ label, items: visible(items, membership) }))
+      .filter((group) => group.items.length > 0),
+  ];
+
   const bottom: BottomNavItem[] = [
-    shopId ? dashboard : { status: "available", label: "Shops", icon: Store, href: "/business" },
-    { status: "planned", label: "Bills", icon: ReceiptText },
-    { status: "planned", label: "New bill", icon: ScanBarcode, raised: true },
-    { status: "planned", label: "Khata", icon: BookOpenCheck },
+    dashboard,
+    ...visible<BottomNavItem>(
+      [
+        { status: "planned", label: "Bills", icon: ReceiptText, anyOf: BILLS },
+        {
+          status: "planned",
+          label: "New bill",
+          icon: ScanBarcode,
+          raised: true,
+          anyOf: [PERMISSIONS.billCreate],
+        },
+        { status: "planned", label: "Khata", icon: BookOpenCheck, anyOf: [PERMISSIONS.khataView] },
+      ],
+      membership,
+    ),
   ];
 
   return { groups, bottom };

@@ -8,20 +8,22 @@ import {
   Package,
   ReceiptText,
   ScanBarcode,
+  Settings,
   TriangleAlert,
+  UserCog,
   Users,
 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { CardTitle, DashCard, DashboardHero, KpiTile, ShortcutTile } from "@/components/dashboard";
-import { FormAlert } from "@/components/forms/form-alert";
 import { ComingSoon } from "@/components/layout/coming-soon";
 import { LoadingState, PermissionDeniedState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks";
+import { hasPermission, PERMISSIONS } from "@/features/auth/permissions";
 import { firstName, formatToday, greeting } from "@/lib/format/date";
 
-import { isShopUsable } from "./shop-status";
 import { useActiveMembership } from "@/hooks/use-active-membership";
 
 const SOON = "Live with the shop dashboard";
@@ -54,16 +56,6 @@ export function ShopDashboard() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {!isShopUsable(membership) ? (
-        <FormAlert tone="error" title="This shop is not active">
-          {membership.shopStatus === "suspended"
-            ? "The AVENZA team has suspended this shop. Contact them to restore access."
-            : membership.shopStatus === "pending_setup"
-              ? "This shop is still being set up."
-              : "This shop's validity period has ended. Contact the AVENZA team to renew it."}
-        </FormAlert>
-      ) : null}
-
       <DashboardHero
         eyebrow={`${greeting()}${name ? `, ${name}` : ""} 👋`}
         title="Business dashboard"
@@ -135,6 +127,24 @@ export function ShopDashboard() {
             <ShortcutTile title="Inventory" meta="Milestone 3" icon={Boxes} tone="emerald" />
             <ShortcutTile title="Customers" meta="Milestone 4" icon={Users} tone="violet" />
             <ShortcutTile title="Orders" meta="Milestone 6" icon={ClipboardList} tone="orange" />
+            {hasPermission(membership, PERMISSIONS.staffView) ? (
+              <ShortcutTile
+                title="Employees"
+                meta="Team and permissions"
+                icon={UserCog}
+                tone="indigo"
+                href={`/business/${membership.shopId}/employees` as Route}
+              />
+            ) : null}
+            {hasPermission(membership, PERMISSIONS.shopView) ? (
+              <ShortcutTile
+                title="Shop settings"
+                meta="Profile, GST, payments"
+                icon={Settings}
+                tone="sky"
+                href={`/business/${membership.shopId}/settings` as Route}
+              />
+            ) : null}
           </div>
         </DashCard>
       </div>
