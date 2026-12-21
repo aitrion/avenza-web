@@ -1,5 +1,6 @@
 import {
   addDaysToIsoDate,
+  dateRangeForPreset,
   daysBetween,
   firstName,
   formatIsoDate,
@@ -67,5 +68,55 @@ describe("calendar dates", () => {
     expect(formatRelativeTime("2026-12-21T09:15:00Z", now)).toBe("45 min ago");
     expect(formatRelativeTime("2026-12-21T07:00:00Z", now)).toBe("3 h ago");
     expect(formatRelativeTime("2026-12-19T10:00:00Z", now)).toBe("2 days ago");
+  });
+});
+
+describe("dateRangeForPreset", () => {
+  // Monday 21 December 2026, 10:00 in India.
+  const now = new Date("2026-12-21T04:30:00Z");
+
+  it("covers today and yesterday", () => {
+    expect(dateRangeForPreset("today", undefined, now)).toEqual({
+      from: "2026-12-21",
+      to: "2026-12-21",
+    });
+    expect(dateRangeForPreset("yesterday", undefined, now)).toEqual({
+      from: "2026-12-20",
+      to: "2026-12-20",
+    });
+  });
+
+  it("starts weeks on Monday", () => {
+    expect(dateRangeForPreset("week", undefined, now)).toEqual({
+      from: "2026-12-21",
+      to: "2026-12-21",
+    });
+    const sunday = new Date("2026-12-27T04:30:00Z");
+    expect(dateRangeForPreset("week", undefined, sunday)).toEqual({
+      from: "2026-12-21",
+      to: "2026-12-27",
+    });
+  });
+
+  it("starts the month on the 1st", () => {
+    expect(dateRangeForPreset("month", undefined, now)).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-21",
+    });
+  });
+
+  it("passes custom dates through and leaves 'all' open", () => {
+    expect(dateRangeForPreset("custom", { from: "2026-11-01", to: "2026-11-30" }, now)).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+    expect(dateRangeForPreset("all", undefined, now)).toEqual({ from: "", to: "" });
+  });
+
+  it("uses the Indian calendar date late at night UTC", () => {
+    // 20 Dec 2026 20:00 UTC is 21 Dec 01:30 in India.
+    expect(dateRangeForPreset("today", undefined, new Date("2026-12-20T20:00:00Z")).from).toBe(
+      "2026-12-21",
+    );
   });
 });

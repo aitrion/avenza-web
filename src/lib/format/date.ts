@@ -136,3 +136,50 @@ export function formatRelativeTime(value: string, now: Date = new Date()): strin
   if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
   return formatShortDate(value);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Date range presets for lists (bills).                                      */
+/* -------------------------------------------------------------------------- */
+
+export const DATE_RANGE_PRESETS = ["all", "today", "yesterday", "week", "month", "custom"] as const;
+export type DateRangePreset = (typeof DATE_RANGE_PRESETS)[number];
+
+export const DATE_RANGE_LABELS: Record<DateRangePreset, string> = {
+  all: "All dates",
+  today: "Today",
+  yesterday: "Yesterday",
+  week: "This week",
+  month: "This month",
+  custom: "Custom range",
+};
+
+/**
+ * The `from`/`to` dates ("YYYY-MM-DD", inclusive, Indian calendar) for a preset.
+ * Weeks start on Monday. "custom" passes the given dates through; "all" has none.
+ */
+export function dateRangeForPreset(
+  preset: DateRangePreset,
+  custom: { from: string; to: string } = { from: "", to: "" },
+  now: Date = new Date(),
+): { from: string; to: string } {
+  const today = todayIsoDate(now);
+  switch (preset) {
+    case "today":
+      return { from: today, to: today };
+    case "yesterday": {
+      const yesterday = addDaysToIsoDate(today, -1);
+      return { from: yesterday, to: yesterday };
+    }
+    case "week": {
+      const time = isoDateToUtc(today) ?? 0;
+      const weekday = (new Date(time).getUTCDay() + 6) % 7; // Monday = 0
+      return { from: addDaysToIsoDate(today, -weekday), to: today };
+    }
+    case "month":
+      return { from: `${today.slice(0, 8)}01`, to: today };
+    case "custom":
+      return { from: custom.from, to: custom.to };
+    default:
+      return { from: "", to: "" };
+  }
+}

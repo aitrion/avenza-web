@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { CardDetail, DesktopTable, MobileCard, MobileList } from "@/components/data/mobile-list";
+import { billHref } from "@/features/billing/links";
 import { productHref } from "@/features/catalog/components/catalog-tabs";
 import { formatDateTime } from "@/lib/format/date";
 
@@ -10,6 +11,22 @@ import { MovementDelta, MovementTypeBadge } from "./movement-bits";
 /** Reason and note as one line ("Water leak · Back room"). */
 function details(movement: StockMovement): string {
   return [movement.reason, movement.note].filter(Boolean).join(" · ");
+}
+
+/** The movement's source; a bill links to its page (M4). */
+function MovementSource({ shopId, movement }: { shopId: string; movement: StockMovement }) {
+  const label = movementSourceLabel(movement);
+  if (movement.source.type === "bill" && movement.source.id) {
+    return (
+      <Link
+        href={billHref(shopId, movement.source.id)}
+        className="font-semibold text-primary-dark hover:underline"
+      >
+        {label}
+      </Link>
+    );
+  }
+  return <>{label}</>;
 }
 
 /** Stock movements as cards on phones and a table from `md` (movements page, product detail). */
@@ -40,7 +57,9 @@ export function MovementsTable({
             <CardDetail label="Balance after">
               <span className="tabular-nums">{movement.balanceAfter.toLocaleString("en-IN")}</span>
             </CardDetail>
-            <CardDetail label="Source">{movementSourceLabel(movement)}</CardDetail>
+            <CardDetail label="Source">
+              <MovementSource shopId={shopId} movement={movement} />
+            </CardDetail>
             {movement.actorName ? <CardDetail label="By">{movement.actorName}</CardDetail> : null}
             {details(movement) ? (
               <CardDetail label="Note" wide>
@@ -93,7 +112,9 @@ export function MovementsTable({
                 <td className="text-right font-semibold text-foreground tabular-nums">
                   {movement.balanceAfter.toLocaleString("en-IN")}
                 </td>
-                <td className="text-foreground">{movementSourceLabel(movement)}</td>
+                <td className="text-foreground">
+                  <MovementSource shopId={shopId} movement={movement} />
+                </td>
                 <td>
                   {movement.actorName ? (
                     <p className="text-foreground">{movement.actorName}</p>

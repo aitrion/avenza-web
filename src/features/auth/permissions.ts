@@ -25,8 +25,16 @@ export const PERMISSIONS = {
   billCreate: "bill.create",
   billViewOwn: "bill.view_own",
   billViewAll: "bill.view_all",
+  /** Bill-level discounts and changing an item's price on a bill (M4). */
+  billDiscount: "bill.discount",
+  billCancel: "bill.cancel",
   customerView: "customer.view",
+  customerCreate: "customer.create",
+  /** Edit shop customers (M4, owner). */
+  customerManage: "customer.manage",
   khataView: "khata.view",
+  /** Record khata payments, manual credit and reversals (owner). */
+  khataManage: "khata.manage",
   orderView: "order.view",
   reportView: "report.view",
 } as const;

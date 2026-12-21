@@ -62,9 +62,20 @@ describe("getBusinessNav", () => {
       "Shop settings": `/business/${SHOP}/settings`,
       Products: `/business/${SHOP}/products`,
       Inventory: `/business/${SHOP}/inventory`,
-      "New bill": "soon",
+      "New bill": `/business/${SHOP}/bills/new`,
+      Bills: `/business/${SHOP}/bills`,
+      Customers: `/business/${SHOP}/customers`,
+      Khata: `/business/${SHOP}/khata`,
     });
     expect(bottom.map((item) => item.label)).toEqual(["Dashboard", "Bills", "New bill", "Khata"]);
+  });
+
+  it("shows the selling items only with their permissions", () => {
+    const nav = flatten(getBusinessNav(SHOP, { permissions: ["bill.view_own"] }).groups);
+    expect(nav).toHaveProperty("Bills", `/business/${SHOP}/bills`);
+    expect(nav).not.toHaveProperty("New bill");
+    expect(nav).not.toHaveProperty("Customers");
+    expect(nav).not.toHaveProperty("Khata");
   });
 
   it("shows Products and Inventory only with catalog.view and inventory.view", () => {

@@ -22,22 +22,36 @@ import { ComingSoon } from "@/components/layout/coming-soon";
 import { LoadingState, PermissionDeniedState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks";
+import { RecentBills } from "@/features/billing/components/recent-bills";
+import { billsHref, customersHref, khataHref, newBillHref } from "@/features/billing/links";
+import { khataQueries } from "@/features/khata/queries";
 import { hasPermission, PERMISSIONS } from "@/features/auth/permissions";
 import { inventoryQueries } from "@/features/inventory/queries";
 import { useActiveMembership } from "@/hooks/use-active-membership";
 import { firstName, formatToday, greeting } from "@/lib/format/date";
+import { formatPaise } from "@/lib/format/money";
 
 const SOON = "Live with the shop dashboard";
 
 /**
  * /business/[shopId] in the jai-mata-di AdminDashboard layout. Sales figures read
- * "—" until the dashboard aggregates arrive in M5; the low-stock count and the
- * Products and Inventory shortcuts are live from M3.
+ * "—" until the dashboard aggregates arrive in M5; low stock (M3), pending
+ * khata, recent bills and the selling shortcuts (M4) are live.
  */
 export function ShopDashboard() {
   const me = useMe();
   const { shopId, membership, memberships } = useActiveMembership();
   const canViewInventory = hasPermission(membership, PERMISSIONS.inventoryView);
+  const canBill = hasPermission(membership, PERMISSIONS.billCreate);
+  const canViewBills =
+    hasPermission(membership, PERMISSIONS.billViewAll) ||
+    hasPermission(membership, PERMISSIONS.billViewOwn);
+  const canViewCustomers = hasPermission(membership, PERMISSIONS.customerView);
+  const canViewKhata = hasPermission(membership, PERMISSIONS.khataView);
+  const khata = useQuery({
+    ...khataQueries.summary(shopId ?? ""),
+    enabled: Boolean(shopId) && canViewKhata,
+  });
   const stock = useQuery({
     ...inventoryQueries.summary(shopId ?? ""),
     enabled: Boolean(shopId) && canViewInventory,
@@ -67,10 +81,14 @@ export function ShopDashboard() {
         title="Business dashboard"
         subtitle={`${membership.shopName} · ${formatToday()}`}
         actions={
-          <Button variant="white" disabled title="New bill arrives with billing (milestone 4)">
-            <ScanBarcode aria-hidden="true" />
-            New bill (soon)
-          </Button>
+          canBill ? (
+            <Button asChild variant="white" size="lg">
+              <Link href={newBillHref(membership.shopId)}>
+                <ScanBarcode aria-hidden="true" />
+                New bill
+              </Link>
+            </Button>
+          ) : null
         }
         aside={
           <>
@@ -102,9 +120,22 @@ export function ShopDashboard() {
           delay={160}
           tone="amber"
           label="Pending khata"
-          value="—"
+          value={khata.data ? formatPaise(khata.data.totalPendingPaise) : "—"}
           icon={BookOpenCheck}
-          sub={SOON}
+          sub={
+            khata.data ? (
+              <Link
+                href={khataHref(membership.shopId)}
+                className="font-semibold text-primary-dark hover:underline"
+              >
+                {khata.data.customersWithDue.toLocaleString("en-IN")} customers with due · View
+              </Link>
+            ) : canViewKhata ? (
+              "Loading…"
+            ) : (
+              "Needs khata access"
+            )
+          }
         />
         <KpiTile
           delay={210}
@@ -134,18 +165,37 @@ export function ShopDashboard() {
       </section>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
-        <ComingSoon
-          className="lg:col-span-2"
-          icon={ReceiptText}
-          title="Recent bills"
-          description="Your latest bills, with customer, amount and payment status."
-          plannedFor="Billing and A4 invoices arrive in milestone 4."
-        />
+        {canViewBills ? (
+          <RecentBills shopId={membership.shopId} className="lg:col-span-2" />
+        ) : (
+          <ComingSoon
+            className="lg:col-span-2"
+            icon={ReceiptText}
+            title="Recent bills"
+            description="Your latest bills, with customer, amount and payment status."
+            plannedFor="Ask the shop owner for access to bills."
+          />
+        )}
         <DashCard delay={300}>
           <CardTitle title="Quick actions" hint="Jump straight to work" />
           <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-2">
-            <ShortcutTile title="New bill" meta="Milestone 4" icon={ScanBarcode} />
-            <ShortcutTile title="Bills" meta="Milestone 4" icon={ReceiptText} tone="indigo" />
+            {canBill ? (
+              <ShortcutTile
+                title="New bill"
+                meta="Scan and bill"
+                icon={ScanBarcode}
+                href={newBillHref(membership.shopId)}
+              />
+            ) : null}
+            {canViewBills ? (
+              <ShortcutTile
+                title="Bills"
+                meta="Print and share"
+                icon={ReceiptText}
+                tone="indigo"
+                href={billsHref(membership.shopId)}
+              />
+            ) : null}
             {hasPermission(membership, PERMISSIONS.catalogView) ? (
               <ShortcutTile
                 title="Products"
@@ -172,7 +222,24 @@ export function ShopDashboard() {
                 href={`/business/${membership.shopId}/inventory` as Route}
               />
             ) : null}
-            <ShortcutTile title="Customers" meta="Milestone 4" icon={Users} tone="violet" />
+            {canViewCustomers ? (
+              <ShortcutTile
+                title="Customers"
+                meta="Profiles and history"
+                icon={Users}
+                tone="violet"
+                href={customersHref(membership.shopId)}
+              />
+            ) : null}
+            {canViewKhata ? (
+              <ShortcutTile
+                title="Khata"
+                meta="Dues and payments"
+                icon={BookOpenCheck}
+                tone="amber"
+                href={khataHref(membership.shopId)}
+              />
+            ) : null}
             <ShortcutTile title="Orders" meta="Milestone 6" icon={ClipboardList} tone="orange" />
             {hasPermission(membership, PERMISSIONS.staffView) ? (
               <ShortcutTile

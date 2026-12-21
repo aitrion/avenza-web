@@ -37,9 +37,8 @@ const BILLS = [PERMISSIONS.billViewOwn, PERMISSIONS.billViewAll];
  * Business navigation, grouped like the V1 plan's owner sections and filtered
  * by the active membership's permissions (D1; usability only, the API
  * authorises). Shop-scoped sections live under /business/[shopId]/…; planned
- * ones become links as their milestone lands (bills and khata M4, orders M6,
- * reports M5). Without an active shop only "Your
- * shops" is offered.
+ * ones become links as their milestone lands (orders M6, reports M5). Without
+ * an active shop only "Your shops" is offered.
  */
 export function getBusinessNav(
   shopId: string | null,
@@ -67,19 +66,43 @@ export function getBusinessNav(
     href: base as Route,
   } as const satisfies NavItem;
 
+  const bills = {
+    status: "available",
+    label: "Bills",
+    icon: ReceiptText,
+    href: `${base}/bills` as Route,
+    matchPrefix: true,
+    exclude: [`${base}/bills/new`],
+  } as const satisfies NavItem;
+  const khata = {
+    status: "available",
+    label: "Khata",
+    icon: BookOpenCheck,
+    href: `${base}/khata` as Route,
+    matchPrefix: true,
+  } as const satisfies NavItem;
+
   const sections: { label: string; items: Gated<NavItem>[] }[] = [
     {
       label: "Sell",
       items: [
         {
-          status: "planned",
+          status: "available",
           label: "New bill",
           icon: ScanBarcode,
+          href: `${base}/bills/new` as Route,
           anyOf: [PERMISSIONS.billCreate],
         },
-        { status: "planned", label: "Bills", icon: ReceiptText, anyOf: BILLS },
-        { status: "planned", label: "Customers", icon: Users, anyOf: [PERMISSIONS.customerView] },
-        { status: "planned", label: "Khata", icon: BookOpenCheck, anyOf: [PERMISSIONS.khataView] },
+        { ...bills, anyOf: BILLS },
+        {
+          status: "available",
+          label: "Customers",
+          icon: Users,
+          href: `${base}/customers` as Route,
+          matchPrefix: true,
+          anyOf: [PERMISSIONS.customerView],
+        },
+        { ...khata, anyOf: [PERMISSIONS.khataView] },
       ],
     },
     {
@@ -144,15 +167,16 @@ export function getBusinessNav(
     dashboard,
     ...visible<BottomNavItem>(
       [
-        { status: "planned", label: "Bills", icon: ReceiptText, anyOf: BILLS },
+        { ...bills, anyOf: BILLS },
         {
-          status: "planned",
+          status: "available",
           label: "New bill",
           icon: ScanBarcode,
+          href: `${base}/bills/new` as Route,
           raised: true,
           anyOf: [PERMISSIONS.billCreate],
         },
-        { status: "planned", label: "Khata", icon: BookOpenCheck, anyOf: [PERMISSIONS.khataView] },
+        { ...khata, anyOf: [PERMISSIONS.khataView] },
       ],
       membership,
     ),

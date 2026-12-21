@@ -3,6 +3,8 @@ export {
   apiRequest,
   apiRequestBlob,
   apiRequestPage,
+  apiRequestPageWithSummary,
+  apiRequestWithMeta,
   buildUrl,
   parseRetryAfter,
   type ApiPageResponse,

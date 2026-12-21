@@ -33,6 +33,11 @@ const DEFAULT_MESSAGES: Record<string, string> = {
   sku_taken: "Another product in this shop already uses this SKU.",
   barcode_taken: "Another product in this shop already uses this barcode.",
   insufficient_stock: "There isn't enough stock for this change. Refresh to see the latest stock.",
+  customer_required_for_due:
+    "A bill with an amount due needs a saved customer, so the due can go to their khata. Select or add the customer, or take the full amount.",
+  idempotency_key_reused:
+    "This bill was changed after an earlier save attempt. Check the bill and save again.",
+  amount_exceeds_balance: "The payment is more than the customer's khata balance.",
   network_error: FALLBACK_MESSAGES.network_error,
   timeout: FALLBACK_MESSAGES.timeout,
   service_unavailable: FALLBACK_MESSAGES.service_unavailable,
