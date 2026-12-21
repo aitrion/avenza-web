@@ -269,3 +269,41 @@
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/*
+ * Printing an invoice (bill page "Print"): only the element marked
+ * [data-print-area] is printed, on A4, without the app's chrome.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    padding-bottom: 0 !important;
+  }
+
+  body:has([data-print-area]) * {
+    visibility: hidden;
+  }
+
+  body:has([data-print-area]) [data-print-area],
+  body:has([data-print-area]) [data-print-area] * {
+    visibility: visible;
+  }
+
+  [data-print-area] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  [data-print-area] tr {
+    break-inside: avoid;
+  }
+}
