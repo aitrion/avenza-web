@@ -3,7 +3,15 @@ import { z } from "zod";
 import { jsonResponse } from "@/test/render";
 
 import { configureAuth, resetAuthBridge } from "./auth-bridge";
-import { apiRequest, apiRequestBlob, apiRequestPage, buildUrl, parseRetryAfter } from "./client";
+import {
+  apiRequest,
+  apiRequestBlob,
+  apiRequestPage,
+  apiRequestPageWithSummary,
+  apiRequestWithMeta,
+  buildUrl,
+  parseRetryAfter,
+} from "./client";
 import { ApiError } from "./errors";
 import { createRequestId } from "./request-id";
 
@@ -463,5 +471,58 @@ describe("apiRequestBlob", () => {
       code: "not_found",
       status: 404,
     });
+  });
+});
+
+describe("apiRequestPageWithSummary and apiRequestWithMeta", () => {
+  it("parses data, meta and summary together", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          data: [{ id: "a" }],
+          meta: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+          summary: { count: 1 },
+        }),
+      ),
+    );
+    const result = await apiRequestPageWithSummary(
+      "/things",
+      z.object({ id: z.string() }),
+      z.object({ count: z.number() }),
+    );
+    expect(result.data).toEqual([{ id: "a" }]);
+    expect(result.summary).toEqual({ count: 1 });
+    expect(result.meta.totalItems).toBe(1);
+  });
+
+  it("rejects a list without its summary as invalid_response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({ data: [], meta: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 } }),
+      ),
+    );
+    await expect(
+      apiRequestPageWithSummary("/things", z.object({}), z.object({ count: z.number() })),
+    ).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("parses one object with meta", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          data: { account: "x", entries: [] },
+          meta: { page: 2, pageSize: 20, totalItems: 30, totalPages: 2 },
+        }),
+      ),
+    );
+    const result = await apiRequestWithMeta(
+      "/ledger",
+      z.object({ account: z.string(), entries: z.array(z.unknown()) }),
+    );
+    expect(result.data.account).toBe("x");
+    expect(result.meta.page).toBe(2);
   });
 });
