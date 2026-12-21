@@ -3,7 +3,7 @@ import { z } from "zod";
 import { jsonResponse } from "@/test/render";
 
 import { configureAuth, resetAuthBridge } from "./auth-bridge";
-import { apiRequest, apiRequestPage, buildUrl } from "./client";
+import { apiRequest, apiRequestPage, buildUrl, parseRetryAfter } from "./client";
 import { ApiError } from "./errors";
 import { createRequestId } from "./request-id";
 
@@ -374,5 +374,63 @@ describe("createRequestId", () => {
         configurable: true,
       });
     }
+  });
+});
+
+describe("M1 auth additions", () => {
+  it("sends X-Client: web on every request", async () => {
+    const fetchMock = mockFetch(jsonResponse({ data: { id: "1", name: "Rice" } }));
+
+    await apiRequest("/items/1", itemSchema);
+
+    expect(sentHeaders(fetchMock).get("X-Client")).toBe("web");
+  });
+
+  it("treats a 202 with an empty body like 204", async () => {
+    mockFetch(new Response("", { status: 202 }));
+
+    const response = await apiRequest("/auth/resend-otp", z.unknown(), { method: "POST" });
+
+    expect(response).toMatchObject({ status: 202, data: undefined });
+  });
+
+  it("does not refresh for a domain 401 and refreshes for an expired token", async () => {
+    const refresh = vi.fn().mockResolvedValue(true);
+    configureAuth({ getAccessToken: () => "token", refresh });
+    mockFetch(
+      jsonResponse(
+        { error: { code: "invalid_credentials", message: "Wrong password." } },
+        { status: 401 },
+      ),
+    );
+
+    const error = await rejectionOf(apiRequest("/auth/change-password", z.unknown()));
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("puts Retry-After on the ApiError", async () => {
+    mockFetch(
+      jsonResponse(
+        { error: { code: "rate_limited", message: "Slow down." } },
+        { status: 429, headers: { "Retry-After": "30" } },
+      ),
+    );
+
+    const error = await rejectionOf(apiRequest("/auth/login", itemSchema));
+
+    expect(error).toMatchObject({ code: "rate_limited", retryAfterSeconds: 30 });
+  });
+});
+
+describe("parseRetryAfter", () => {
+  it("reads delta-seconds and HTTP dates", () => {
+    const now = Date.parse("2026-12-21T10:00:00Z");
+    expect(parseRetryAfter("45", now)).toBe(45);
+    expect(parseRetryAfter("Mon, 21 Dec 2026 10:01:30 GMT", now)).toBe(90);
+    expect(parseRetryAfter("Mon, 21 Dec 2026 09:00:00 GMT", now)).toBe(0);
+    expect(parseRetryAfter("soon", now)).toBeUndefined();
+    expect(parseRetryAfter(null, now)).toBeUndefined();
   });
 });

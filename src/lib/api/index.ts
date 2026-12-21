@@ -3,17 +3,25 @@ export {
   apiRequest,
   apiRequestPage,
   buildUrl,
+  parseRetryAfter,
   type ApiPageResponse,
   type ApiRequestOptions,
   type ApiResponse,
 } from "./client";
 export {
   ApiError,
+  FALLBACK_MESSAGES,
   getFieldErrors,
   isApiError,
   type ApiErrorCode,
   type ClientErrorCode,
   type ServerErrorCode,
 } from "./errors";
-export { configureAuth, resetAuthBridge } from "./auth-bridge";
+export {
+  configureAuth,
+  refreshAccessToken,
+  resetAuthBridge,
+  type AccessTokenGetter,
+  type TokenRefresher,
+} from "./auth-bridge";
 export type { FieldError, PageMeta } from "./envelope";

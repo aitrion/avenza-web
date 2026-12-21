@@ -1,11 +1,11 @@
 /**
- * The seam between the API client and the (future) auth module.
+ * The seam between the API client and the auth feature.
  *
- * Nothing is registered yet: auth is a later phase. When it lands, the auth
- * feature calls `configureAuth` with:
+ * `src/features/auth/session.ts` registers itself here on app start
+ * (`installAuthBridge`):
  * - `getAccessToken`: reads the access token from memory (never localStorage).
- * - `refresh`: calls POST /auth/refresh (refresh token in an httpOnly cookie) and
- *   resolves `true` when a new access token is available.
+ * - `refresh`: calls POST /auth/refresh (refresh token in the httpOnly
+ *   `avenza_rt` cookie) and resolves `true` when a new access token is available.
  *
  * Concurrent 401s share one in-flight refresh, so a burst of expired requests
  * triggers exactly one refresh call (refresh tokens rotate on every use, and
