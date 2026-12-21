@@ -157,6 +157,27 @@ describe("BillForm (POS)", () => {
     expect(keyOf(callsTo(fetchMock, `POST ${BASE}/bills`)[2])).not.toBe(keyOf(first));
   });
 
+  it("waits for the totals to refresh when Save is pressed mid-update, then saves", async () => {
+    const bill = makeBill();
+    const { user, fetchMock } = setup(EMPLOYEE_BILLING_PERMISSIONS, {
+      [`POST ${BASE}/bills`]: () => jsonResponse({ data: bill }, { status: 201 }),
+    });
+    await scan(user);
+    await waitFor(() => expect(screen.getByTestId("grand-total")).toHaveTextContent("₹25.00"));
+    // Change the draft and save at once, before the new preview has answered.
+    await scan(user);
+    await user.click(screen.getByRole("button", { name: /save bill|saving bill/i }));
+    expect(screen.queryByText("The bill wasn't saved")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(`/business/${SHOP_ID}/bills/${bill.id}?saved=1`),
+    );
+    const [saved] = callsTo(fetchMock, `POST ${BASE}/bills`);
+    expect(sentJson(saved)).toMatchObject({
+      items: [{ productId: PRODUCT_ID, quantity: 2 }],
+      payment: { method: "cash", paidPaise: 5000 },
+    });
+  });
+
   it("highlights the line and shows what is available on insufficient_stock", async () => {
     const { user } = setup(EMPLOYEE_BILLING_PERMISSIONS, {
       [`POST ${BASE}/bills`]: () =>

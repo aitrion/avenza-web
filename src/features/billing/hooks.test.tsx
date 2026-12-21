@@ -56,6 +56,30 @@ describe("useBillPreview", () => {
     expect(result.current.data?.totals.grandTotalPaise).toBe(7500);
   });
 
+  it("never sends the stale draft it held before it was enabled", async () => {
+    const sent: CreateBillBody[] = [];
+    const fetchMock = vi.fn<typeof fetch>((_input, init) => {
+      const sentBody = JSON.parse(String(init?.body)) as CreateBillBody;
+      sent.push(sentBody);
+      return Promise.resolve(jsonResponse({ data: previewFor(sentBody) }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const queryClient = makeTestQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const empty: CreateBillBody = { items: [], payment: { method: "cash", paidPaise: 0 } };
+    const { result, rerender } = renderHook(
+      ({ value, enabled }: { value: CreateBillBody; enabled: boolean }) =>
+        useBillPreview(SHOP_ID, value, enabled, 40),
+      { wrapper, initialProps: { value: empty, enabled: false } },
+    );
+    // The first product is added: the preview is enabled in the same render.
+    rerender({ value: body(1), enabled: true });
+    await waitFor(() => expect(result.current.isCurrent).toBe(true));
+    expect(sent.map((item) => item.items.length)).toEqual([1]);
+  });
+
   it("asks for nothing while disabled", async () => {
     const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetchMock);

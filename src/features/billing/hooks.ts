@@ -61,7 +61,13 @@ export function useBillPreview(
   const json = JSON.stringify(body);
   const debouncedJson = useDebouncedValue(json, delayMs);
   const debouncedBody = useMemo(() => JSON.parse(debouncedJson) as CreateBillBody, [debouncedJson]);
-  const query = useQuery({ ...billQueries.preview(shopId, debouncedBody), enabled });
+  // Fetch only once the debounce has settled on the current draft: when the
+  // preview is first enabled, the debounced body still holds the old (empty)
+  // draft for a moment and must not be sent.
+  const query = useQuery({
+    ...billQueries.preview(shopId, debouncedBody),
+    enabled: enabled && debouncedJson === json,
+  });
   const isCurrent =
     enabled &&
     debouncedJson === json &&
