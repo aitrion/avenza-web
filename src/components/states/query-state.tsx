@@ -3,7 +3,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { isApiError } from "@/lib/api";
+import { describeApiError, isApiError, isShopAccessError } from "@/lib/api";
 
 import { EmptyState } from "./empty-state";
 import { ErrorState } from "./error-state";
@@ -22,7 +22,8 @@ interface QueryStateProps<TData> {
 
 /**
  * Maps a query to the shared loading, error, permission-denied and empty states,
- * so every data view handles all of them the same way.
+ * so every data view handles all of them the same way. A shop-scoped request on a
+ * suspended or expired shop (`shop_inactive`, `shop_expired`) gets its own state.
  */
 export function QueryState<TData>({
   query,
@@ -40,6 +41,14 @@ export function QueryState<TData>({
     const { error } = query;
     if (isApiError(error) && error.code === "forbidden") {
       return <PermissionDeniedState />;
+    }
+    if (isShopAccessError(error)) {
+      return (
+        <PermissionDeniedState
+          title="This shop is not active"
+          description={describeApiError(error).message}
+        />
+      );
     }
     return (
       <ErrorState

@@ -1,4 +1,14 @@
-import { e164PhoneSchema, objectIdSchema, paiseSchema, pinCodeSchema } from "./common";
+import {
+  e164PhoneSchema,
+  isoDateSchema,
+  objectIdSchema,
+  optionalEmailInputSchema,
+  optionalGstinInputSchema,
+  optionalPhoneInputSchema,
+  paiseSchema,
+  phoneInputSchema,
+  pinCodeSchema,
+} from "./common";
 
 describe("pinCodeSchema", () => {
   it.each(["110001", " 560034 "])("accepts %j", (value) => {
@@ -41,5 +51,36 @@ describe("paiseSchema", () => {
   it("accepts integers and rejects fractions", () => {
     expect(paiseSchema.safeParse(4999).success).toBe(true);
     expect(paiseSchema.safeParse(49.99).success).toBe(false);
+  });
+});
+
+describe("GSTIN and optional inputs", () => {
+  it.each(["27ABCDE1234F1Z5", " 29abcde1234f1z5 "])("accepts GSTIN %j (upper-cased)", (value) => {
+    const parsed = optionalGstinInputSchema.safeParse(value);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toMatch(/^[0-9A-Z]{15}$/);
+  });
+
+  it.each(["27ABCDE1234F1X5", "27ABCDE1234F0Z5", "ABCDE1234F1Z5", "27ABCDE1234F1Z"])(
+    "rejects GSTIN %j",
+    (value) => {
+      expect(optionalGstinInputSchema.safeParse(value).success).toBe(false);
+    },
+  );
+
+  it("allows an empty optional GSTIN, phone and email", () => {
+    expect(optionalGstinInputSchema.parse("")).toBe("");
+    expect(optionalPhoneInputSchema.parse(" ")).toBe("");
+    expect(optionalEmailInputSchema.parse("")).toBe("");
+  });
+
+  it("normalises phone input", () => {
+    expect(phoneInputSchema.parse("98765 43210")).toBe("9876543210");
+    expect(phoneInputSchema.safeParse("12345").success).toBe(false);
+  });
+
+  it("checks calendar dates", () => {
+    expect(isoDateSchema.safeParse("2026-12-21").success).toBe(true);
+    expect(isoDateSchema.safeParse("2026-13-01").success).toBe(false);
   });
 });

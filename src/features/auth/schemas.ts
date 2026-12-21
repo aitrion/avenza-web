@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { normalisePhoneInput, PHONE_PATTERN } from "@/validations/common";
+
 /*
  * API shapes from the M1 auth contract (avenza/V1_BUILD_SPEC.md). Objects strip
  * unknown keys, so fields the backend adds later never break parsing.
@@ -80,13 +82,7 @@ const newPasswordField = z
   .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
   .max(PASSWORD_MAX, `Use at most ${PASSWORD_MAX} characters.`);
 
-/** Removes spaces, dashes and brackets people type in phone numbers. */
-export function normalisePhoneInput(value: string): string {
-  return value.replace(/[\s\-()]/g, "");
-}
-
-/** D5: a 10-digit Indian number or E.164 (the backend normalises to +91…). */
-export const PHONE_PATTERN = /^(?:[6-9]\d{9}|\+[1-9]\d{7,14})$/;
+export { normalisePhoneInput, PHONE_PATTERN };
 
 const phoneField = z
   .string()

@@ -25,3 +25,9 @@ export {
   type TokenRefresher,
 } from "./auth-bridge";
 export type { FieldError, PageMeta } from "./envelope";
+export {
+  describeApiError,
+  isShopAccessError,
+  SHOP_ACCESS_ERROR_CODES,
+  type ApiErrorInfo,
+} from "./messages";
