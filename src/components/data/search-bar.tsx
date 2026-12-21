@@ -85,3 +85,7 @@ export function SearchBar({
     </form>
   );
 }
+
+/** Classes for a native filter `<select>` inside the SearchBar's `filters` slot. */
+export const filterSelectClass =
+  "h-11 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:outline-none sm:w-auto";
