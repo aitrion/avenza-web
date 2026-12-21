@@ -15,7 +15,13 @@ export const PERMISSIONS = {
   staffManage: "staff.manage",
   catalogView: "catalog.view",
   catalogManage: "catalog.manage",
+  /** Edit price and tax fields of an existing product (M3 contract). */
+  catalogPriceUpdate: "catalog.price.update",
+  /** See purchase prices and stock value. */
+  catalogCostView: "catalog.cost.view",
   inventoryView: "inventory.view",
+  inventoryStockIn: "inventory.stock_in",
+  inventoryAdjust: "inventory.adjust",
   billCreate: "bill.create",
   billViewOwn: "bill.view_own",
   billViewAll: "bill.view_all",

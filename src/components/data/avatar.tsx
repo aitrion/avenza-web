@@ -26,16 +26,32 @@ function toneFor(name: string): string {
 
 interface AvatarProps {
   name: string;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   /** Brand gradient tile instead of a pastel circle (identity cards). */
   brand?: boolean;
+  /** "square" gives a rounded tile, e.g. the product placeholder (no product images in V1). */
+  shape?: "circle" | "square";
+  /** Picks the pastel tone (e.g. the category name) so related items share a colour. Defaults to `name`. */
+  toneKey?: string;
   className?: string;
 }
 
-const SIZES = { sm: "size-8 text-[11px]", md: "size-10 text-xs", lg: "size-11 text-base" };
+const SIZES = {
+  sm: "size-8 text-[11px]",
+  md: "size-10 text-xs",
+  lg: "size-11 text-base",
+  xl: "size-14 text-xl",
+};
 
 /** Initials avatar. Decorative: the name is always shown as text next to it. */
-export function Avatar({ name, size = "md", brand = false, className }: AvatarProps) {
+export function Avatar({
+  name,
+  size = "md",
+  brand = false,
+  shape = "circle",
+  toneKey,
+  className,
+}: AvatarProps) {
   return (
     <span
       aria-hidden="true"
@@ -44,7 +60,7 @@ export function Avatar({ name, size = "md", brand = false, className }: AvatarPr
         SIZES[size],
         brand
           ? "rounded-xl bg-linear-to-br from-primary to-primary-dark text-white"
-          : cn("rounded-full", toneFor(name)),
+          : cn(shape === "square" ? "rounded-xl" : "rounded-full", toneFor(toneKey || name)),
         className,
       )}
     >
