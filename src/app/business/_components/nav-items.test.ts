@@ -46,7 +46,7 @@ describe("getBusinessNav", () => {
       Inventory: `/business/${SHOP}/inventory`,
       Employees: `/business/${SHOP}/employees`,
       "Shop settings": `/business/${SHOP}/settings`,
-      Reports: "soon",
+      Reports: `/business/${SHOP}/reports`,
       Orders: "soon",
     });
   });
@@ -82,6 +82,16 @@ describe("getBusinessNav", () => {
     const nav = flatten(getBusinessNav(SHOP, { permissions: ["inventory.view"] }).groups);
     expect(nav).not.toHaveProperty("Products");
     expect(nav).toHaveProperty("Inventory", `/business/${SHOP}/inventory`);
+  });
+
+  it("shows Reports as a link only with report.view", () => {
+    expect(flatten(getBusinessNav(SHOP, { permissions: ["report.view"] }).groups)).toHaveProperty(
+      "Reports",
+      `/business/${SHOP}/reports`,
+    );
+    expect(
+      flatten(getBusinessNav(SHOP, { permissions: [...EMPLOYEE, "staff.view"] }).groups),
+    ).not.toHaveProperty("Reports");
   });
 
   it("drops empty groups for a member with no permissions", () => {
