@@ -37,8 +37,8 @@ const BILLS = [PERMISSIONS.billViewOwn, PERMISSIONS.billViewAll];
  * Business navigation, grouped like the V1 plan's owner sections and filtered
  * by the active membership's permissions (D1; usability only, the API
  * authorises). Shop-scoped sections live under /business/[shopId]/…; planned
- * ones become links as their milestone lands (bills and khata M4, products and
- * inventory M3, orders M6, reports M5). Without an active shop only "Your
+ * ones become links as their milestone lands (bills and khata M4, orders M6,
+ * reports M5). Without an active shop only "Your
  * shops" is offered.
  */
 export function getBusinessNav(
@@ -85,8 +85,22 @@ export function getBusinessNav(
     {
       label: "Stock",
       items: [
-        { status: "planned", label: "Products", icon: Package, anyOf: [PERMISSIONS.catalogView] },
-        { status: "planned", label: "Inventory", icon: Boxes, anyOf: [PERMISSIONS.inventoryView] },
+        {
+          status: "available",
+          label: "Products",
+          icon: Package,
+          href: `${base}/products` as Route,
+          matchPrefix: true,
+          anyOf: [PERMISSIONS.catalogView],
+        },
+        {
+          status: "available",
+          label: "Inventory",
+          icon: Boxes,
+          href: `${base}/inventory` as Route,
+          matchPrefix: true,
+          anyOf: [PERMISSIONS.inventoryView],
+        },
       ],
     },
     {

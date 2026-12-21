@@ -13,6 +13,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -22,20 +23,25 @@ import { LoadingState, PermissionDeniedState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks";
 import { hasPermission, PERMISSIONS } from "@/features/auth/permissions";
-import { firstName, formatToday, greeting } from "@/lib/format/date";
-
+import { inventoryQueries } from "@/features/inventory/queries";
 import { useActiveMembership } from "@/hooks/use-active-membership";
+import { firstName, formatToday, greeting } from "@/lib/format/date";
 
 const SOON = "Live with the shop dashboard";
 
 /**
- * /business/[shopId] in the jai-mata-di AdminDashboard layout. M1 has no shop data
- * yet, so the numbers read "—" and the shortcuts say "Soon"; the real dashboard
- * aggregates arrive in M5.
+ * /business/[shopId] in the jai-mata-di AdminDashboard layout. Sales figures read
+ * "—" until the dashboard aggregates arrive in M5; the low-stock count and the
+ * Products and Inventory shortcuts are live from M3.
  */
 export function ShopDashboard() {
   const me = useMe();
-  const { membership, memberships } = useActiveMembership();
+  const { shopId, membership, memberships } = useActiveMembership();
+  const canViewInventory = hasPermission(membership, PERMISSIONS.inventoryView);
+  const stock = useQuery({
+    ...inventoryQueries.summary(shopId ?? ""),
+    enabled: Boolean(shopId) && canViewInventory,
+  });
 
   if (memberships === undefined) return <LoadingState label="Loading shop…" rows={6} />;
   if (!membership) {
@@ -104,9 +110,26 @@ export function ShopDashboard() {
           delay={210}
           tone="rose"
           label="Low stock"
-          value="—"
+          value={
+            stock.data
+              ? (stock.data.lowStockCount + stock.data.outOfStockCount).toLocaleString("en-IN")
+              : "—"
+          }
           icon={TriangleAlert}
-          sub={SOON}
+          sub={
+            stock.data ? (
+              <Link
+                href={`/business/${membership.shopId}/inventory?stock=low` as Route}
+                className="font-semibold text-primary-dark hover:underline"
+              >
+                {stock.data.outOfStockCount.toLocaleString("en-IN")} out of stock · View
+              </Link>
+            ) : canViewInventory ? (
+              "Loading…"
+            ) : (
+              "Needs stock access"
+            )
+          }
         />
       </section>
 
@@ -123,8 +146,32 @@ export function ShopDashboard() {
           <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-2">
             <ShortcutTile title="New bill" meta="Milestone 4" icon={ScanBarcode} />
             <ShortcutTile title="Bills" meta="Milestone 4" icon={ReceiptText} tone="indigo" />
-            <ShortcutTile title="Products" meta="Milestone 3" icon={Package} tone="sky" />
-            <ShortcutTile title="Inventory" meta="Milestone 3" icon={Boxes} tone="emerald" />
+            {hasPermission(membership, PERMISSIONS.catalogView) ? (
+              <ShortcutTile
+                title="Products"
+                meta="Prices, GST, codes"
+                icon={Package}
+                tone="sky"
+                href={`/business/${membership.shopId}/products` as Route}
+              />
+            ) : null}
+            {canViewInventory ? (
+              <ShortcutTile
+                title="Inventory"
+                meta={
+                  stock.data && stock.data.lowStockCount + stock.data.outOfStockCount > 0
+                    ? `${(stock.data.lowStockCount + stock.data.outOfStockCount).toLocaleString("en-IN")} need stock`
+                    : "Stock and movements"
+                }
+                warn={
+                  stock.data !== undefined &&
+                  stock.data.lowStockCount + stock.data.outOfStockCount > 0
+                }
+                icon={Boxes}
+                tone="emerald"
+                href={`/business/${membership.shopId}/inventory` as Route}
+              />
+            ) : null}
             <ShortcutTile title="Customers" meta="Milestone 4" icon={Users} tone="violet" />
             <ShortcutTile title="Orders" meta="Milestone 6" icon={ClipboardList} tone="orange" />
             {hasPermission(membership, PERMISSIONS.staffView) ? (

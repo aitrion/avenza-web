@@ -38,10 +38,12 @@ describe("getBusinessNav", () => {
     expect(bottom.map((item) => item.label)).toEqual(["Shops"]);
   });
 
-  it("gives an owner every section, with Employees and Shop settings as links", () => {
+  it("gives an owner every section, with the built ones as links", () => {
     const nav = flatten(getBusinessNav(SHOP, { permissions: OWNER }).groups);
     expect(nav).toMatchObject({
       Dashboard: `/business/${SHOP}`,
+      Products: `/business/${SHOP}/products`,
+      Inventory: `/business/${SHOP}/inventory`,
       Employees: `/business/${SHOP}/employees`,
       "Shop settings": `/business/${SHOP}/settings`,
       Reports: "soon",
@@ -58,9 +60,17 @@ describe("getBusinessNav", () => {
     expect(groups.map((group) => group.label)).not.toContain("Online");
     expect(nav).toMatchObject({
       "Shop settings": `/business/${SHOP}/settings`,
+      Products: `/business/${SHOP}/products`,
+      Inventory: `/business/${SHOP}/inventory`,
       "New bill": "soon",
     });
     expect(bottom.map((item) => item.label)).toEqual(["Dashboard", "Bills", "New bill", "Khata"]);
+  });
+
+  it("shows Products and Inventory only with catalog.view and inventory.view", () => {
+    const nav = flatten(getBusinessNav(SHOP, { permissions: ["inventory.view"] }).groups);
+    expect(nav).not.toHaveProperty("Products");
+    expect(nav).toHaveProperty("Inventory", `/business/${SHOP}/inventory`);
   });
 
   it("drops empty groups for a member with no permissions", () => {
