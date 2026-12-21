@@ -4,10 +4,14 @@ import {
   daysBetween,
   firstName,
   formatIsoDate,
+  formatIsoDateWith,
+  formatIsoMonth,
   formatLongDate,
   formatRelativeTime,
   formatToday,
   greeting,
+  isIsoDate,
+  lastMonthRange,
   todayIsoDate,
 } from "./date";
 
@@ -118,5 +122,39 @@ describe("dateRangeForPreset", () => {
     expect(dateRangeForPreset("today", undefined, new Date("2026-12-20T20:00:00Z")).from).toBe(
       "2026-12-21",
     );
+  });
+});
+
+describe("report date helpers", () => {
+  it("gives last month in the Indian calendar, across a year boundary", () => {
+    expect(lastMonthRange(new Date("2026-12-21T06:00:00Z"))).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+    // 31 Dec 20:00 UTC is already 1 Jan in India.
+    expect(lastMonthRange(new Date("2026-12-31T20:00:00Z"))).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    expect(lastMonthRange(new Date("2028-03-10T06:00:00Z"))).toEqual({
+      from: "2028-02-01",
+      to: "2028-02-29",
+    });
+  });
+
+  it("accepts only real YYYY-MM-DD dates", () => {
+    expect(isIsoDate("2026-12-21")).toBe(true);
+    expect(isIsoDate("2026-02-30")).toBe(false);
+    expect(isIsoDate("21-12-2026")).toBe(false);
+    expect(isIsoDate("")).toBe(false);
+  });
+
+  it("formats months and custom date parts without a timezone shift", () => {
+    expect(formatIsoMonth("2026-12")).toBe("Dec 2026");
+    expect(formatIsoMonth("2026-12", { long: true })).toBe("December 2026");
+    expect(formatIsoMonth("nope")).toBe("nope");
+    expect(
+      formatIsoDateWith("2026-12-21", { weekday: "short", day: "numeric", month: "short" }),
+    ).toBe("Mon, 21 Dec");
   });
 });

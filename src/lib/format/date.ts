@@ -183,3 +183,37 @@ export function dateRangeForPreset(
       return { from: "", to: "" };
   }
 }
+
+/** Formats a "YYYY-MM-DD" with custom parts ("Mon", "21 Dec"); "" when invalid. Timezone-free. */
+export function formatIsoDateWith(value: string, options: Intl.DateTimeFormatOptions): string {
+  const time = isoDateToUtc(value);
+  if (time === null) return "";
+  return new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "UTC" }).format(time);
+}
+
+/** "Dec 2026" for "2026-12"; the input unchanged when it is not a month. */
+export function formatIsoMonth(value: string, options: { long?: boolean } = {}): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  return new Intl.DateTimeFormat("en-IN", {
+    month: options.long ? "long" : "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
+}
+
+/** True for a real calendar date written "YYYY-MM-DD" (rejects 2026-02-30). */
+export function isIsoDate(value: string): boolean {
+  const time = isoDateToUtc(value);
+  return time !== null && utcToIsoDate(time) === value;
+}
+
+/**
+ * Last calendar month in India, as inclusive "YYYY-MM-DD" dates: on 21 Dec 2026
+ * that is 2026-11-01 to 2026-11-30.
+ */
+export function lastMonthRange(now: Date = new Date()): { from: string; to: string } {
+  const firstOfThisMonth = `${todayIsoDate(now).slice(0, 8)}01`;
+  const to = addDaysToIsoDate(firstOfThisMonth, -1);
+  return { from: `${to.slice(0, 8)}01`, to };
+}

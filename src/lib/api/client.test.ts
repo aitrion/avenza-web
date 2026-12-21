@@ -6,10 +6,12 @@ import { configureAuth, resetAuthBridge } from "./auth-bridge";
 import {
   apiRequest,
   apiRequestBlob,
+  apiRequestFile,
   apiRequestPage,
   apiRequestPageWithSummary,
   apiRequestWithMeta,
   buildUrl,
+  filenameFromContentDisposition,
   parseRetryAfter,
 } from "./client";
 import { ApiError } from "./errors";
@@ -471,6 +473,92 @@ describe("apiRequestBlob", () => {
       code: "not_found",
       status: 404,
     });
+  });
+});
+
+describe("apiRequestFile", () => {
+  const csv = (disposition?: string, status = 200) =>
+    new Response("Day,Bills\n2026-12-01,3\n", {
+      status,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        ...(disposition ? { "Content-Disposition": disposition } : {}),
+      },
+    });
+
+  it("downloads with the Bearer header and returns the Content-Disposition filename", async () => {
+    configureAuth({ getAccessToken: () => "access-token" });
+    const fetchMock = mockFetch(
+      csv('attachment; filename="avenza-sales-2026-12-01-to-2026-12-21.csv"'),
+    );
+
+    const file = await apiRequestFile("/shops/abc/reports/sales", {
+      query: { from: "2026-12-01", to: "2026-12-21", format: "csv" },
+      accept: "text/csv, application/json;q=0.9",
+    });
+
+    expect(file.filename).toBe("avenza-sales-2026-12-01-to-2026-12-21.csv");
+    expect(await file.blob.text()).toContain("2026-12-01,3");
+    const [url] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe(
+      "/api/v1/shops/abc/reports/sales?from=2026-12-01&to=2026-12-21&format=csv",
+    );
+    expect(String(url)).not.toContain("access-token");
+    expect(sentHeaders(fetchMock).get("Authorization")).toBe("Bearer access-token");
+    expect(sentHeaders(fetchMock).get("Accept")).toContain("text/csv");
+  });
+
+  it("refreshes once on a 401 and retries the download with the new token", async () => {
+    let token = "expired";
+    const refresh = vi.fn(async () => {
+      token = "fresh";
+      return true;
+    });
+    configureAuth({ getAccessToken: () => token, refresh });
+    const fetchMock = mockFetch(
+      jsonResponse({ error: { code: "token_expired", message: "Expired." } }, { status: 401 }),
+      csv('attachment; filename="avenza-tax-2026-12-01-to-2026-12-21.csv"'),
+    );
+
+    const file = await apiRequestFile("/shops/abc/reports/tax");
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(sentHeaders(fetchMock, 1).get("Authorization")).toBe("Bearer fresh");
+    expect(file.filename).toBe("avenza-tax-2026-12-01-to-2026-12-21.csv");
+  });
+
+  it("returns a null filename without Content-Disposition and normalises errors", async () => {
+    mockFetch(csv());
+    expect((await apiRequestFile("/shops/abc/reports/khata")).filename).toBeNull();
+
+    mockFetch(
+      jsonResponse(
+        { error: { code: "validation_failed", message: "Range too long.", details: [] } },
+        { status: 400 },
+      ),
+    );
+    await expect(apiRequestFile("/shops/abc/reports/sales")).rejects.toMatchObject({
+      code: "validation_failed",
+      status: 400,
+    });
+  });
+});
+
+describe("filenameFromContentDisposition", () => {
+  it.each([
+    ['attachment; filename="avenza-sales.csv"', "avenza-sales.csv"],
+    ["attachment; filename=avenza-sales.csv", "avenza-sales.csv"],
+    ["attachment; filename*=UTF-8''avenza%20sales.csv", "avenza sales.csv"],
+    [`attachment; filename="old.csv"; filename*=UTF-8''new.csv`, "new.csv"],
+    ['attachment; filename="../../etc/passwd"', "passwd"],
+    ["attachment", null],
+    ['attachment; filename=".."', null],
+  ])("%s → %s", (header, expected) => {
+    expect(filenameFromContentDisposition(header)).toBe(expected);
+  });
+
+  it("returns null for no header", () => {
+    expect(filenameFromContentDisposition(null)).toBeNull();
   });
 });
 
