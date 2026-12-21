@@ -35,13 +35,14 @@ export const productKeys = {
 };
 ```
 
-| Scope              | Prefix                 | Invalidation                                             |
-| ------------------ | ---------------------- | -------------------------------------------------------- |
-| Shop-scoped        | `["shops", shopId, …]` | Remove `["shops", shopId]` on shop switch or lost access |
-| Signed-in user     | `["me", …]`            | Cleared on logout                                        |
-| Public marketplace | `["marketplace", …]`   |                                                          |
-| Platform admin     | `["admin", …]`         |                                                          |
-| API status         | `["health", …]`        |                                                          |
+| Scope              | Prefix                 | Invalidation                                                  |
+| ------------------ | ---------------------- | ------------------------------------------------------------- |
+| Shop-scoped        | `["shops", shopId, …]` | Remove `["shops", shopId]` on shop switch or lost access      |
+| Signed-in user     | `["me", …]`            | Cleared on logout (`authKeys.me()`, `authKeys.memberships()`) |
+| Auth (public)      | `["auth", …]`          | `authKeys.invitation(token)`                                  |
+| Public marketplace | `["marketplace", …]`   |                                                               |
+| Platform admin     | `["admin", …]`         |                                                               |
+| API status         | `["health", …]`        |                                                               |
 
 Logout clears the whole cache (`queryClient.clear()`). Components use `useQuery(featureQueries.x(...))`, so keys and fetchers always travel together.
 
@@ -49,7 +50,8 @@ Logout clears the whole cache (`queryClient.clear()`). Components use `useQuery(
 
 - Branch on `error.code`, never on `message`. Show `message` to users; it is safe.
 - Show the `requestId` as "Reference" in error UI so support can trace it.
-- Map `validation_failed` onto forms: `for (const [field, message] of Object.entries(getFieldErrors(error))) form.setError(field, { message })`.
+- Map `validation_failed` onto forms with `applyServerFieldErrors(form.setError, error, fields)` (`src/features/auth/form-errors.ts`), which wraps `getFieldErrors`.
+- 429 responses carry `error.retryAfterSeconds`; tell the user how long to wait.
 - Handle unknown codes as a generic error.
 
 ## Data views
@@ -72,13 +74,15 @@ Every data view handles loading, error, empty and permission-denied. Use `QueryS
 - Semantic landmarks (`header`, `nav` with `aria-label`, `main#main-content`), the skip link in the root layout, `aria-current="page"` on active links.
 - Visible focus on every interactive element (`--ring`).
 - Status is never colour alone: always an icon and text.
-- Navigation targets are at least 40 px and primary customer actions 44 px. The shadcn button default (36 px) suits desktop; use larger sizes on touch-first screens. POS will use larger targets still.
+- Navigation targets are at least 40 px and primary customer actions 44 px (button `default` is 40 px, `lg` 44 px, `xl` 48 px). POS will use larger targets still.
 - Respect `prefers-reduced-motion` (global rule in `globals.css`).
 
 ## Testing
 
 - Vitest + Testing Library + jsdom. Tests live next to the code (`*.test.ts(x)`).
-- Mock the network by stubbing `fetch` (`vi.stubGlobal`); helpers are in `src/test/render.tsx` (`renderWithQueryClient`, `jsonResponse`).
+- Mock the network by stubbing `fetch` (`vi.stubGlobal`); helpers are in `src/test/render.tsx` (`renderWithQueryClient`, `jsonResponse`) and `src/test/auth-fixtures.tsx` (`stubApi` routes by "METHOD /path", user/session/membership fixtures, `renderWithAppProviders`).
+- Components that use `next/navigation` mock it with `vi.mock("next/navigation", () => import("@/test/next-navigation"))`.
+- Reset auth module state between tests: `resetSessionStore()`, `resetSessionModule()`, `resetAuthBridge()`.
 - Test logic, hooks and critical components; query by role and label, as users do.
 - End-to-end tests (Playwright) are added with the first core journey.
 

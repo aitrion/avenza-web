@@ -1,64 +1,109 @@
 # AVENZA web: design system
 
-Source: the product blueprint §9 ("clean, trustworthy retail SaaS"). Tokens are CSS variables in `src/app/globals.css`, exposed to Tailwind through `@theme inline` and used by shadcn/ui components.
+Source: decision D18 in `avenza/V1_BUILD_SPEC.md`. AVENZA uses the colour system and visual patterns of the internal UI reference (rounded-2xl cards, gradient hero dashboards, toned KPI tiles), under the AVENZA brand. D18 replaces the blueprint's navy palette.
 
-**Light mode only** for now. shadcn's `dark:` utilities only apply under a `.dark` class, which is never set, so the OS dark-mode preference cannot half-apply dark styles.
+Tokens are CSS variables in `src/app/globals.css`, exposed to Tailwind through `@theme inline` and mapped onto the shadcn/ui variables, so shadcn components pick them up unchanged.
+
+**Light mode only** for now. shadcn's `dark:` utilities only apply under a `.dark` class, which is never set.
 
 ## Colour tokens
 
-| Token                  | Value     | Source         | Use                                     |
-| ---------------------- | --------- | -------------- | --------------------------------------- |
-| `--background`         | `#F7F9FC` | blueprint      | Page surface                            |
-| `--foreground`         | `#263247` | blueprint      | Body text                               |
-| `--card`, `--popover`  | `#FFFFFF` |                | Cards, popovers                         |
-| `--navy`               | `#14213D` | blueprint      | Headings, strong text (`text-navy`)     |
-| `--primary`            | `#2563EB` | blueprint      | Primary actions, links, active controls |
-| `--primary-foreground` | `#FFFFFF` |                | Text on primary                         |
-| `--success`            | `#16803C` | blueprint      | Completed, paid, available              |
-| `--warning`            | `#B45309` | blueprint      | Pending, low stock, caution             |
-| `--destructive`        | `#B91C1C` | chosen         | Destructive actions, failures           |
-| `--muted-foreground`   | `#5B6B82` | chosen         | Secondary text                          |
-| `--border`             | `#D9E1EC` | blueprint      | Dividers, tables                        |
-| `--input`              | `#7C8BA1` | chosen         | Form control borders                    |
-| `--ring`               | `#2563EB` |                | Focus ring                              |
-| `--sidebar`            | `#14213D` | blueprint navy | Business and admin sidebar              |
-| `--sidebar-foreground` | `#E6ECF5` |                | Sidebar text                            |
-| `--sidebar-ring`       | `#93B4F5` | chosen         | Focus ring on navy                      |
+| Token (Tailwind name)             | Value                 | Source       | Use                                                   |
+| --------------------------------- | --------------------- | ------------ | ----------------------------------------------------- |
+| `background`                      | `#F8FAFC`             | D18          | Page background                                       |
+| `foreground`, `card-foreground`   | `#1E293B`             | D18          | Body text and headings                                |
+| `card`, `popover`                 | `#FFFFFF`             |              | Cards, popovers                                       |
+| `surface-2`, `secondary`, `muted` | `#F1F5F9`             | chosen       | Hover rows, tab tracks, neutral buttons               |
+| `primary`                         | `#0A7BBF`             | D18          | Buttons, fills, active nav, focus ring                |
+| `primary-dark`                    | `#0868A3`             | D18          | Hover, gradient end, **small text links**             |
+| `brand-secondary`                 | `#0E9EC4`             | D18          | Gradients and decoration only (never text background) |
+| `accent` / `accent-foreground`    | `#F0F9FF` / `#0868A3` | chosen       | Active nav item, tinted chips                         |
+| `muted-foreground`                | `#475569`             | D18          | Secondary text                                        |
+| `success` / `success-strong`      | `#22C55E` / `#15803D` | D18 / chosen | Icons and fills / text and badges                     |
+| `warning` / `warning-strong`      | `#F59E0B` / `#B45309` | D18 / chosen | Icons and fills / text and badges                     |
+| `error` / `destructive`           | `#EF4444` / `#DC2626` | D18 / chosen | Decoration / text and destructive buttons             |
+| `border`                          | `#E2E8F0`             | D18          | Dividers, card outlines                               |
+| `input`                           | `#7C8BA1`             | chosen       | Form control borders                                  |
+| `ring`                            | `#0A7BBF`             |              | Focus ring                                            |
+
+shadcn's `secondary` stays a neutral surface so shadcn components keep their meaning. The D18 "secondary" cyan is exposed as `brand-secondary`.
 
 ## Contrast (WCAG 2.2)
 
-| Pair                              | Ratio    | Requirement                 |
-| --------------------------------- | -------- | --------------------------- |
-| White on primary                  | 5.17     | AA text (4.5)               |
-| Primary text on surface           | 4.90     | AA text                     |
-| White on success / warning        | 5.02     | AA text                     |
-| Success / warning text on surface | 4.76     | AA text                     |
-| Body text on surface              | 12.22    | AA text                     |
-| Navy on surface                   | 15.15    | AA text                     |
-| Muted text on surface             | 5.14     | AA text                     |
-| Destructive on white              | 6.47     | AA text                     |
-| Focus ring (`#93B4F5`) on navy    | 7.67     | Non-text (3.0)              |
-| `--input` border on white         | 3.46     | Non-text (3.0)              |
-| `--border` (`#D9E1EC`) on white   | **1.32** | Too low for control borders |
+Several D18 colours fail AA for normal text, so each has a stronger companion for text. The D18 value stays for fills, icons and decoration.
 
-The blueprint border `#D9E1EC` stays for dividers and table lines, which are decorative. Input borders identify a control, so WCAG 1.4.11 requires 3:1. That is why `--input` is the darker `#7C8BA1`.
+| Pair                                     | Ratio       | Consequence                                    |
+| ---------------------------------------- | ----------- | ---------------------------------------------- |
+| White on `primary`                       | 4.57        | OK for button text                             |
+| White on `primary-dark`                  | 5.97        | OK                                             |
+| `primary` on background                  | **4.36**    | Fails: small links use `text-primary-dark`     |
+| `primary-dark` on background / on accent | 5.70 / 5.60 | Link and active-nav text                       |
+| White on `brand-secondary`               | **3.13**    | Decoration and gradient stops only             |
+| White on `success` (#22C55E)             | **2.28**    | Text uses `success-strong` (5.02 on white)     |
+| `warning-strong` on white / amber-50     | 5.02 / 4.84 | Warning text                                   |
+| White on `error` (#EF4444)               | **3.76**    | `destructive` is #DC2626 (4.83)                |
+| `foreground` on background               | 13.98       | Body text                                      |
+| `muted-foreground` on background / white | 7.24 / 7.58 | Secondary text                                 |
+| `input` border on white                  | 3.46        | Non-text 3:1 (WCAG 1.4.11)                     |
+| `border` on white                        | **1.23**    | Decorative dividers only, never a control edge |
 
 ## Typography
 
-Inter via `next/font/google` (downloaded at build time and self-hosted; no runtime request to Google), exposed as `--font-inter` and used as `font-sans`. Headings `h1`–`h3` use navy.
+Inter via `next/font/google` (self-hosted at build time), used as `font-sans`. Headings are bold and `tracking-tight`. Fluid sizes are theme tokens: `text-hero`, `text-h1`, `text-h2`, `text-h3` (CSS `clamp`).
+
+## Utilities (`globals.css`)
+
+| Utility                                         | Purpose                                                          |
+| ----------------------------------------------- | ---------------------------------------------------------------- |
+| `max-w-wrap`, `container-px`, `section-spacing` | Page width, gutters, vertical rhythm of public sections          |
+| `hero-gradient`                                 | Soft sky gradient behind public heroes                           |
+| `heading-underline` (+ `-center`, `-start`)     | Gradient bar under section headings                              |
+| `card-surface`                                  | White rounded-2xl card with border and soft shadow               |
+| `shadow-brand`, `shadow-hero`                   | Primary-tinted shadows for buttons and heroes                    |
+| `dash-rise`                                     | Entrance animation for dashboard cards (respects reduced motion) |
+| `nav-link`                                      | Public header link with animated underline                       |
 
 ## Status
 
-Status is never conveyed by colour alone. Always pair colour with an icon **and** text (for example, the API status card: a check icon + "Operational", an alert icon + "Degraded", a cross icon + "Unreachable").
+Status is never conveyed by colour alone. Always pair colour with an icon **and** text. `StatusBadge` enforces this: every tone has a default icon and the label is always text.
 
 ## Components
 
-shadcn/ui (`new-york` style, Radix primitives) in `src/components/ui`: button, card, badge, skeleton, alert, separator, sheet, sidebar, tooltip, input, label, field. Shared states live in `src/components/states`. Layout primitives live in `src/components/layout`.
+shadcn/ui (`new-york`, Radix) in `src/components/ui`: button (variants `default` gradient, `destructive`, `outline`, `secondary`, `ghost`, `link`, `white`, `glass`; sizes up to `xl` 48 px), card, badge, skeleton, alert, separator, sheet, tooltip, input, label, field.
+
+Reusable AVENZA components:
+
+| Component                                                                          | Path                                                   | Notes                                                                        |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `DashboardHero`                                                                    | `src/components/dashboard/dashboard-hero.tsx`          | Gradient greeting card: eyebrow, title, subtitle, actions, aside             |
+| `KpiTile`                                                                          | `src/components/dashboard/kpi-tile.tsx`                | Toned metric tile (`tone`: primary, cyan, success, warning, danger, slate)   |
+| `DashCard`, `CardTitle`                                                            | `src/components/dashboard/dash-card.tsx`               | Section card and its heading row (hint, link, action)                        |
+| `ShortcutTile`                                                                     | `src/components/dashboard/shortcut-tile.tsx`           | Quick action; no `href` renders a disabled "Soon" tile                       |
+| `StatusBadge`                                                                      | `src/components/data/status-badge.tsx`                 | Icon + text badge                                                            |
+| `Avatar`                                                                           | `src/components/data/avatar.tsx`                       | Initials avatar                                                              |
+| `SearchBar`                                                                        | `src/components/data/search-bar.tsx`                   | Labelled search with optional filter slot                                    |
+| `MobileList`, `MobileCard`, `CardDetail`, `DesktopTable`                           | `src/components/data/mobile-list.tsx`                  | Cards on phones, table from `md`                                             |
+| `EmptyState`, `ErrorState`, `LoadingState`, `PageSpinner`, `PermissionDeniedState` | `src/components/states`                                | Shared data-view states                                                      |
+| `PageHeader`                                                                       | `src/components/layout/page-header.tsx`                | Title, description, optional icon tile and actions                           |
+| `ComingSoon`                                                                       | `src/components/layout/coming-soon.tsx`                | Placeholder for pages planned in later milestones                            |
+| `DashboardShell`, `IdentityCard`                                                   | `src/components/layout/dashboard-shell.tsx`            | Business, admin and account shell                                            |
+| `SideNav`, `BottomNav`                                                             | `src/components/layout/side-nav.tsx`, `bottom-nav.tsx` | Grouped sidebar; phone bottom bar with raised action and "More" sheet        |
+| `SiteHeader`, `SiteFooter`, `PublicPageHero`                                       | `src/components/site`                                  | Public pages                                                                 |
+| `BrandLogo`                                                                        | `src/components/brand/brand-logo.tsx`                  | Gradient "A" tile plus wordmark                                              |
+| `TextField`, `PasswordField`, `FormAlert`, `SubmitButton`                          | `src/components/forms`                                 | Labelled fields with field-level errors, show/hide password, pending buttons |
+| `ToastProvider`, `useToast`                                                        | `src/components/feedback/toast.tsx`                    | Polite live-region toasts                                                    |
+
+**Toast:** built in-house (about 130 lines) instead of adding `sonner`. AVENZA only needs short success and info notices in one live region. The custom version has no dependency, uses the design tokens directly, and announces through `role="status"`.
+
+## Layout patterns
+
+- **Public pages** (`(customer)` group): `SiteHeader` (sticky, inline nav from `md`, sheet menu on phones) and `SiteFooter`.
+- **Dashboards** (business, platform admin, account): `DashboardShell`. From `lg`: a sticky sidebar with an identity card and grouped navigation. Below `lg`: a bottom bar with up to four items (one may be `raised`, for example "New bill") and a "More" sheet listing every group. The body gets bottom padding so content clears the bar.
+- Items planned for later milestones show a "Soon" chip and are not links.
 
 ## Responsive rules
 
-- Customer screens are mobile-first: bottom tabs below `md`, inline header navigation from `md`.
-- Business and platform admin: full sidebar on desktop, collapsible icon rail, slide-in sheet on phones (`md` breakpoint, 768 px).
-- Do not shrink desktop tables onto phones: give phones a list or card layout instead.
-- POS (later) is optimised for desktop and tablet, keyboard-driven, with large touch targets. Note: the sidebar's Ctrl/Cmd+B toggle shortcut must be reviewed against POS shortcuts.
-- Respect safe areas (`env(safe-area-inset-*)`) on phones; the viewport uses `viewport-fit=cover`.
+- Customer screens are mobile-first.
+- Do not shrink desktop tables onto phones: use `MobileList` cards below `md`.
+- POS (M4) is optimised for desktop and tablet, keyboard-driven, with large touch targets (`size="xl"`).
+- Respect safe areas (`env(safe-area-inset-*)`); the viewport uses `viewport-fit=cover`.
