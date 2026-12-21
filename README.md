@@ -2,15 +2,15 @@
 
 The web app for **AVENZA**, a multi-shop retail platform. One Next.js application with three separate areas:
 
-| Area                       | Path              | Who                                                               | Status                                                 |
-| -------------------------- | ----------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| Customer marketplace       | `/`               | Shoppers: PIN-code shop discovery, catalogue, cart, pickup orders | Home, public pages, auth pages, `/account`             |
-| Business dashboard and POS | `/business`       | Shop owners, managers, cashiers                                   | Guarded shell, shop picker, shop dashboard placeholder |
-| Platform admin             | `/platform-admin` | AVENZA operations                                                 | Guarded shell, dashboard placeholder                   |
+| Area                       | Path              | Who                                                               | Status                                                |
+| -------------------------- | ----------------- | ----------------------------------------------------------------- | ----------------------------------------------------- |
+| Customer marketplace       | `/`               | Shoppers: PIN-code shop discovery, catalogue, cart, pickup orders | Home, public pages, auth pages, `/account`            |
+| Business dashboard and POS | `/business`       | Shop owners and employees                                         | Shop picker, settings, employees, products, inventory |
+| Platform admin             | `/platform-admin` | AVENZA operations                                                 | Guarded shell, dashboard placeholder                  |
 
 All data comes from the Go API (`avenza-backend`) at `/api/v1`. The Flutter apps use the same API.
 
-> **Status:** V1 milestones 1 and 2. M1: design system (D18), public header, footer and home page, and the full auth flow (register with email OTP, login, session restore, refresh, logout, forgot and reset password, change password, invitations including existing-account acceptance) with role-based routing and area guards. M2: the platform-admin console (dashboard, shops with onboarding, validity, suspend/activate and owner invitations, customers, platform settings and account, audit log) and the business shop settings (profile, GST, invoice, marketplace, payments with UPI QR and bank details) and employees (invite, permissions, disable/enable), with permission-filtered navigation. Later sections show "Soon". See `avenza/V1_BUILD_SPEC.md` and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status:** V1 milestones 1 to 3. M1: design system (D18), public header, footer and home page, and the full auth flow (register with email OTP, login, session restore, refresh, logout, forgot and reset password, change password, invitations including existing-account acceptance) with role-based routing and area guards. M2: the platform-admin console (dashboard, shops with onboarding, validity, suspend/activate and owner invitations, customers, platform settings and account, audit log) and the business shop settings (profile, GST, invoice, marketplace, payments with UPI QR and bank details) and employees (invite, permissions, disable/enable), with permission-filtered navigation. M3: products (add, edit with optimistic concurrency, deactivate), categories, inventory (summary, low-stock alerts, stock in, adjustments) and stock movements. Later sections show "Soon". See `avenza/V1_BUILD_SPEC.md` and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
 
@@ -89,7 +89,7 @@ src/
     (customer)/           /            public layout: site header + footer; home, shops, about, contact
       (auth)/             /login /register /verify-email /forgot-password /reset-password /invite/[token]
       account/            /account     customer dashboard shell (guarded)
-    business/             /business    guarded dashboard shell, shop picker; [shopId]/ dashboard, settings, employees
+    business/             /business    guarded dashboard shell, shop picker; [shopId]/ dashboard, settings, employees, products, inventory
     platform-admin/       /platform-admin  dashboard, shops, customers, settings, audit log
     status/               /status      API health page
   components/
@@ -103,8 +103,8 @@ src/
     site/                 SiteHeader, SiteFooter, PublicPageHero
     states/               shared loading, error, empty, permission-denied states + QueryState
   config/env.ts           environment schema
-  features/<feature>/     feature code: api, queries, schemas, hooks, components (auth, shops, admin, shop-settings, employees, health)
-  hooks/                  shared hooks (useActiveMembership, useListParams)
+  features/<feature>/     feature code: api, queries, schemas, hooks, components (auth, shops, admin, shop-settings, employees, catalog, inventory, health)
+  hooks/                  shared hooks (useActiveMembership, useListParams, useDebouncedValue)
   lib/api/                the API client (the only code allowed to call fetch)
   lib/query/              QueryClient factory and retry policy
   lib/format/             display formatting (money in paise, dates)

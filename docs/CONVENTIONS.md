@@ -76,6 +76,9 @@ Every data view handles loading, error, empty and permission-denied. Use `QueryS
 - Client validation is for usability; the backend validates again.
 - Read watched values with `useWatch`, not `form.watch` (the React Compiler lint rule flags it).
 - PATCH bodies send `null` to clear an optional field and leave out fields that are not edited.
+- Money inputs are text in rupees (`MoneyField`); convert with `rupeesToPaise` in the schema and show existing values with `paiseToRupeesInput`. Never multiply floats by 100.
+- Editable entities with `version` (products) send it on PATCH and handle 409 `conflict` with a reload, never by overwriting.
+- Fields that a scanner fills (barcode) prevent Enter from submitting the form.
 
 ## Client state (Zustand)
 
@@ -95,7 +98,7 @@ Every data view handles loading, error, empty and permission-denied. Use `QueryS
 - Vitest + Testing Library + jsdom. Tests live next to the code (`*.test.ts(x)`).
 - Mock the network by stubbing `fetch` (`vi.stubGlobal`); helpers are in `src/test/render.tsx` (`renderWithQueryClient`, `jsonResponse`) and `src/test/auth-fixtures.tsx` (`stubApi` routes by "METHOD /path", user/session/membership fixtures, `renderWithAppProviders`).
 - Components that use `next/navigation` mock it with `vi.mock("next/navigation", () => import("@/test/next-navigation"))`. Set `navigationState.pathname`, `.search` and `.params` (for `useParams`); `router.push` and `router.replace` update them. `notFound` throws.
-- Shop fixtures (`makeShop`, `makeShopSummary`, `pageMeta`, `SHOP_ID`) are in `src/test/shop-fixtures.ts`. `ResizeObserver` is stubbed in `src/test/setup.ts` for Radix Switch and Tabs.
+- Shop fixtures (`makeShop`, `makeShopSummary`, `pageMeta`, `SHOP_ID`) are in `src/test/shop-fixtures.ts`; catalogue fixtures (`makeProduct`, `makeCategory`, `makeMovement`, `makeSummary`, owner and employee permission sets) in `src/test/catalog-fixtures.ts`. `ResizeObserver` is stubbed in `src/test/setup.ts` for Radix Switch and Tabs.
 - Reset auth module state between tests: `resetSessionStore()`, `resetSessionModule()`, `resetAuthBridge()`.
 - Test logic, hooks and critical components; query by role and label, as users do.
 - End-to-end tests (Playwright) are added with the first core journey.
