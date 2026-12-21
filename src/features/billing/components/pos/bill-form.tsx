@@ -87,6 +87,8 @@ export function BillForm({ shopId }: { shopId: string }) {
   const [submitted, setSubmitted] = useState(false);
   const [stockErrors, setStockErrors] = useState<Record<string, number>>({});
   const [saveError, setSaveError] = useState<{ message: string; requestId?: string } | null>(null);
+  /** Save was pressed while the totals were refreshing: save once they are current. */
+  const [saveQueued, setSaveQueued] = useState(false);
   /** The Idempotency-Key of the current save attempt and the body it was sent with. */
   const attempt = useRef<{ key: string; bodyJson: string } | null>(null);
   const create = useCreateBillMutation(shopId);
@@ -115,9 +117,14 @@ export function BillForm({ shopId }: { shopId: string }) {
   async function save() {
     setSubmitted(true);
     setSaveError(null);
+    setSaveQueued(false);
     if (create.isPending) return;
     if (hasProblems(problems)) return;
     if (!preview.isCurrent || grandTotal === null) {
+      if (preview.isUpdating) {
+        setSaveQueued(true);
+        return;
+      }
       setSaveError({ message: "The total is still updating. Try again in a moment." });
       return;
     }
@@ -159,6 +166,17 @@ export function BillForm({ shopId }: { shopId: string }) {
   }
 
   const onSaveShortcut = useEffectEvent(() => void save());
+
+  // A queued save runs once the totals stop updating: save() then either goes
+  // ahead (totals current) or reports why it can't, and clears the queue.
+  const runQueuedSave = useEffectEvent(() => void save());
+  const queuedSaveReady = saveQueued && !preview.isUpdating;
+
+  useEffect(() => {
+    if (!queuedSaveReady) return;
+    const timer = setTimeout(runQueuedSave, 0);
+    return () => clearTimeout(timer);
+  }, [queuedSaveReady]);
 
   const focusSearch = useEffectEvent(() => {
     document.getElementById(POS_SEARCH_ID)?.focus();
@@ -211,7 +229,7 @@ export function BillForm({ shopId }: { shopId: string }) {
         }),
       );
   const previewError = preview.error ? describeApiError(preview.error).message : null;
-  const canSave = draft.lines.length > 0 && !create.isPending;
+  const canSave = draft.lines.length > 0 && !create.isPending && !saveQueued;
 
   return (
     <div className="space-y-5">
@@ -385,11 +403,11 @@ export function BillForm({ shopId }: { shopId: string }) {
               size="xl"
               className="w-full"
               disabled={!canSave}
-              aria-busy={create.isPending || undefined}
+              aria-busy={create.isPending || saveQueued || undefined}
               aria-keyshortcuts="Control+Enter Meta+Enter"
             >
               <Save aria-hidden="true" />
-              {create.isPending ? "Saving bill…" : "Save bill"}
+              {create.isPending || saveQueued ? "Saving bill…" : "Save bill"}
             </Button>
           </DashCard>
         </aside>
