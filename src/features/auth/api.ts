@@ -149,3 +149,9 @@ export async function getMemberships(signal?: AbortSignal): Promise<Membership[]
   const response = await apiRequest("/me/memberships", membershipListSchema, { signal });
   return response.data;
 }
+
+/** PATCH /me. `phone: null` removes the phone number. */
+export async function updateMe(body: { name?: string; phone?: string | null }): Promise<User> {
+  const response = await apiRequest("/me", userSchema, { method: "PATCH", body });
+  return response.data;
+}

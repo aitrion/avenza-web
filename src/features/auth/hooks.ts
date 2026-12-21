@@ -85,6 +85,15 @@ export function useChangePasswordMutation() {
   return useMutation({ mutationFn: authApi.changePassword });
 }
 
+/** PATCH /me: the answer replaces the cached user, so greetings and menus update at once. */
+export function useUpdateMeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.updateMe,
+    onSuccess: (user) => queryClient.setQueryData(authKeys.me(), user),
+  });
+}
+
 export function useAcceptInvitationMutation() {
   return useMutation({ mutationFn: authApi.acceptInvitation });
 }

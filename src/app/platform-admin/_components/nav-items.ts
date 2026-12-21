@@ -1,9 +1,9 @@
-import { LayoutDashboard, Settings, Store, Users } from "lucide-react";
+import { History, LayoutDashboard, Settings, Store, Users } from "lucide-react";
 
 import type { BottomNavItem } from "@/components/layout/bottom-nav";
 import type { NavGroup } from "@/components/layout/types";
 
-/** Platform-admin navigation (V1 plan §1). Shops, customers and settings arrive in M2. */
+/** Platform-admin navigation (V1 plan §1). */
 export const platformAdminNavGroups: readonly NavGroup[] = [
   {
     items: [
@@ -13,18 +13,45 @@ export const platformAdminNavGroups: readonly NavGroup[] = [
   {
     label: "Manage",
     items: [
-      { status: "planned", label: "Shops", icon: Store },
-      { status: "planned", label: "Customers", icon: Users },
+      {
+        status: "available",
+        label: "Shops",
+        icon: Store,
+        href: "/platform-admin/shops",
+        matchPrefix: true,
+      },
+      {
+        status: "available",
+        label: "Customers",
+        icon: Users,
+        href: "/platform-admin/customers",
+        matchPrefix: true,
+      },
     ],
   },
   {
     label: "Platform",
-    items: [{ status: "planned", label: "Settings", icon: Settings }],
+    items: [
+      { status: "available", label: "Settings", icon: Settings, href: "/platform-admin/settings" },
+      { status: "available", label: "Audit log", icon: History, href: "/platform-admin/audit-log" },
+    ],
   },
 ];
 
 export const platformAdminBottomItems: readonly BottomNavItem[] = [
   { status: "available", label: "Dashboard", icon: LayoutDashboard, href: "/platform-admin" },
-  { status: "planned", label: "Shops", icon: Store },
-  { status: "planned", label: "Customers", icon: Users },
+  {
+    status: "available",
+    label: "Shops",
+    icon: Store,
+    href: "/platform-admin/shops",
+    matchPrefix: true,
+  },
+  {
+    status: "available",
+    label: "Customers",
+    icon: Users,
+    href: "/platform-admin/customers",
+    matchPrefix: true,
+  },
 ];

@@ -196,3 +196,9 @@ export const acceptExistingInvitationFormSchema = z.object({
   password: z.string().min(1, "Enter your password."),
 });
 export type AcceptExistingInvitationFormValues = z.input<typeof acceptExistingInvitationFormSchema>;
+
+export const profileFormSchema = z.object({
+  name: z.string().trim().min(2, "Enter your full name.").max(100, "Use at most 100 characters."),
+  phone: optionalPhoneField,
+});
+export type ProfileFormValues = z.input<typeof profileFormSchema>;
