@@ -9,11 +9,12 @@ import type { KhataDebitBody, KhataPaymentBody, ReverseEntryBody } from "./schem
 
 /**
  * A khata write changes balances (khata lists and summary, customer records)
- * and, for payments allocated to bills, the bills' paid amounts.
+ * and, for payments allocated to bills, the bills' paid amounts; payments also
+ * count as money collected on the dashboard and in reports.
  */
 function afterKhataWrite(queryClient: QueryClient, shopId: string) {
   const scope = shopScopeKey(shopId);
-  for (const part of ["khata", "customers", "bills"] as const) {
+  for (const part of ["khata", "customers", "bills", "dashboard", "reports"] as const) {
     void queryClient.invalidateQueries({ queryKey: [...scope, part] });
   }
 }
