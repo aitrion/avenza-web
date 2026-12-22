@@ -35,7 +35,10 @@ export const PERMISSIONS = {
   khataView: "khata.view",
   /** Record khata payments, manual credit and reversals (owner). */
   khataManage: "khata.manage",
+  /** See the shop's online order queue (M6; owner, employee toggle off by default). */
   orderView: "order.view",
+  /** Accept, prepare, complete, reject and cancel orders; confirm payments (M6). */
+  orderManage: "order.manage",
   reportView: "report.view",
 } as const;
 

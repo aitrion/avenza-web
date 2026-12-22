@@ -1,38 +1,74 @@
 "use client";
 
-import { BookOpenCheck, Home, Package, ReceiptText, Store } from "lucide-react";
+import { BookOpenCheck, Home, Package, ReceiptText, Store, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { BottomNav, type BottomNavItem } from "@/components/layout/bottom-nav";
 import { IdentityCard } from "@/components/layout/dashboard-shell";
 import { SideNav } from "@/components/layout/side-nav";
 import type { NavGroup } from "@/components/layout/types";
+import {
+  accountHref,
+  myBillsHref,
+  myKhataHref,
+  myOrdersHref,
+  profileHref,
+} from "@/features/account/links";
 import { useMe } from "@/features/auth/hooks";
+import { shopsHref } from "@/features/marketplace/links";
 
-/** Grouped like jai-mata-di's CustomerDashboard SIDEBAR. Bills, khata and orders land in M6. */
+/** Grouped like jai-mata-di's CustomerDashboard SIDEBAR. */
 const GROUPS: readonly NavGroup[] = [
-  { items: [{ status: "available", label: "Overview", icon: Home, href: "/account" }] },
+  { items: [{ status: "available", label: "Overview", icon: Home, href: accountHref }] },
   {
     label: "Shopping",
     items: [
-      { status: "available", label: "Find shops", icon: Store, href: "/shops" },
-      { status: "planned", label: "My orders", icon: Package },
+      { status: "available", label: "Find shops", icon: Store, href: shopsHref },
+      {
+        status: "available",
+        label: "My orders",
+        icon: Package,
+        href: myOrdersHref,
+        matchPrefix: true,
+      },
     ],
   },
   {
     label: "From your shops",
     items: [
-      { status: "planned", label: "Bills", icon: ReceiptText },
-      { status: "planned", label: "Khata", icon: BookOpenCheck },
+      {
+        status: "available",
+        label: "Bills",
+        icon: ReceiptText,
+        href: myBillsHref,
+        matchPrefix: true,
+      },
+      {
+        status: "available",
+        label: "Khata",
+        icon: BookOpenCheck,
+        href: myKhataHref,
+        matchPrefix: true,
+      },
     ],
+  },
+  {
+    label: "Account",
+    items: [{ status: "available", label: "Profile", icon: UserRound, href: profileHref }],
   },
 ];
 
 const BOTTOM: readonly BottomNavItem[] = [
-  { status: "available", label: "Overview", icon: Home, href: "/account" },
-  { status: "available", label: "Shops", icon: Store, href: "/shops" },
-  { status: "planned", label: "Bills", icon: ReceiptText },
-  { status: "planned", label: "Khata", icon: BookOpenCheck },
+  { status: "available", label: "Overview", icon: Home, href: accountHref },
+  { status: "available", label: "Orders", icon: Package, href: myOrdersHref, matchPrefix: true },
+  { status: "available", label: "Bills", icon: ReceiptText, href: myBillsHref, matchPrefix: true },
+  {
+    status: "available",
+    label: "Khata",
+    icon: BookOpenCheck,
+    href: myKhataHref,
+    matchPrefix: true,
+  },
 ];
 
 /** Customer account layout: sidebar on laptops, bottom tab bar on phones and tablets. */
@@ -51,7 +87,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
         </aside>
         <div className="min-w-0 flex-1">{children}</div>
       </div>
-      <BottomNav label="Account" items={BOTTOM} />
+      <BottomNav label="Account" items={BOTTOM} moreGroups={GROUPS} />
     </div>
   );
 }

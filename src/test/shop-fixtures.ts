@@ -48,7 +48,12 @@ export function makeShop(overrides: Partial<Shop> = {}): Shop {
         bank: null,
       },
     },
-    marketplace: { visible: true, acceptsOrders: true, acceptsRequests: false },
+    marketplace: {
+      visible: true,
+      acceptsOrders: true,
+      acceptsRequests: false,
+      offersDelivery: false,
+    },
     suspendedReason: null,
     createdAt: "2026-01-01T09:00:00Z",
     updatedAt: "2026-01-01T09:00:00Z",

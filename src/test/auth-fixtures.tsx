@@ -17,6 +17,7 @@ export function makeUser(overrides: Partial<User> = {}): User {
     platformRole: null,
     status: "active",
     createdAt: "2026-01-05T10:00:00Z",
+    savedPinCode: null,
     ...overrides,
   };
 }

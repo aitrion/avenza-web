@@ -2,26 +2,40 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, MapPin } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm } from "react-hook-form";
 
 import { inputClass } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useLocationHydrated, useLocationStore } from "@/stores/location-store";
 
 import { pinCodeFormSchema, type PinCodeFormValues } from "../schemas";
+import { usePinCode } from "../use-pin-code";
+
+interface PinCodeFormProps {
+  className?: string;
+  /** "hero" is the large home-page search; "compact" fits a dialog or a page bar. */
+  size?: "hero" | "compact";
+  /** Called after a valid PIN code is saved, e.g. to open the shops list. */
+  onSaved?: (pinCode: string) => void;
+  /** Label of the submit button. */
+  submitLabel?: string;
+}
 
 /**
- * Lets a customer save their PIN code for shop discovery (jai-mata-di hero search
- * look). It calls no API yet: discovery by PIN code (GET /marketplace/shops?pinCode=…)
- * arrives with the marketplace milestone (M6).
+ * The customer's PIN code for shop discovery (jai-mata-di hero search look).
+ * Saved on the device and, when signed in, on the account (`usePinCode`).
  */
-export function PinCodeForm({ className }: { className?: string }) {
-  const pinCode = useLocationStore((state) => state.pinCode);
-  const hasHydrated = useLocationHydrated();
-  const setPinCode = useLocationStore((state) => state.setPinCode);
-  const clearPinCode = useLocationStore((state) => state.clearPinCode);
+export function PinCodeForm({
+  className,
+  size = "hero",
+  onSaved,
+  submitLabel = "Save PIN code",
+}: PinCodeFormProps) {
+  const { pinCode, hydrated, signedIn, save, clear } = usePinCode();
+  const id = useId();
+  const inputId = `pin-code${id.replace(/:/g, "")}`;
+  const hero = size === "hero";
 
   const form = useForm<PinCodeFormValues>({
     resolver: zodResolver(pinCodeFormSchema),
@@ -30,19 +44,22 @@ export function PinCodeForm({ className }: { className?: string }) {
 
   // Show the saved PIN once it has been read from storage.
   useEffect(() => {
-    if (hasHydrated) form.reset({ pinCode: pinCode ?? "" });
-  }, [hasHydrated, pinCode, form]);
+    if (hydrated) form.reset({ pinCode: pinCode ?? "" });
+  }, [hydrated, pinCode, form]);
 
   const fieldError = form.formState.errors.pinCode;
 
   return (
     <form
       noValidate
-      onSubmit={form.handleSubmit((values) => setPinCode(values.pinCode))}
+      onSubmit={form.handleSubmit((values) => {
+        save(values.pinCode);
+        onSaved?.(values.pinCode);
+      })}
       className={cn("flex flex-col gap-3", className)}
       aria-label="Your PIN code"
     >
-      <label htmlFor="pin-code" className="text-sm font-semibold text-foreground">
+      <label htmlFor={inputId} className="text-sm font-semibold text-foreground">
         PIN code
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -52,44 +69,49 @@ export function PinCodeForm({ className }: { className?: string }) {
             className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-primary-dark"
           />
           <input
-            id="pin-code"
+            id={inputId}
             inputMode="numeric"
             autoComplete="postal-code"
             maxLength={6}
             placeholder="e.g. 110001"
-            className={cn(inputClass, "h-14 rounded-2xl pl-12 text-lg tracking-wider")}
+            className={cn(
+              inputClass,
+              "pl-12 tracking-wider",
+              hero ? "h-14 rounded-2xl text-lg" : "h-12",
+            )}
             aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? "pin-code-error" : "pin-code-hint"}
+            aria-describedby={fieldError ? `${inputId}-error` : `${inputId}-hint`}
             {...form.register("pinCode")}
           />
         </div>
-        <Button type="submit" size="xl" className="h-14 rounded-2xl">
-          Save PIN code
+        <Button type="submit" size="xl" className={cn(hero ? "h-14 rounded-2xl" : "h-12")}>
+          {submitLabel}
         </Button>
       </div>
       {fieldError ? (
-        <p id="pin-code-error" className="text-sm font-medium text-destructive">
+        <p id={`${inputId}-error`} className="text-sm font-medium text-destructive">
           {fieldError.message}
         </p>
       ) : (
-        <p id="pin-code-hint" className="text-sm text-muted-foreground">
-          We use it to show shops near you. It is saved on this device only.
+        <p id={`${inputId}-hint`} className="text-sm text-muted-foreground">
+          {signedIn
+            ? "We use it to show shops near you. It's saved on this device and in your account."
+            : "We use it to show shops near you. It's saved on this device."}
         </p>
       )}
 
       <div role="status" aria-live="polite" className="text-sm">
-        {hasHydrated && pinCode ? (
+        {pinCode ? (
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">
             <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
             <p>
-              Saved PIN code: <strong className="font-mono">{pinCode}</strong>. Shops near you
-              appear here when the marketplace opens.
+              Saved PIN code: <strong className="font-mono">{pinCode}</strong>
             </p>
             <Button
               type="button"
               variant="link"
               className="h-auto p-0 text-emerald-800"
-              onClick={() => clearPinCode()}
+              onClick={() => clear()}
             >
               Clear
             </Button>

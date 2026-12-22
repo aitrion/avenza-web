@@ -9,6 +9,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { billHref } from "@/features/billing/links";
@@ -47,6 +48,8 @@ interface KhataLedgerProps {
   entries: KhataEntry[];
   /** Shown only with khata.manage: opens the reverse dialog. */
   onReverse?: ((entry: KhataEntry) => void) | undefined;
+  /** Where an entry's invoice number links to; the shop's bill page by default. */
+  billLink?: ((billId: string) => Route) | undefined;
 }
 
 /**
@@ -54,7 +57,8 @@ interface KhataLedgerProps {
  * link, the amount owed (+) or paid (−) and the balance after it. Reversed
  * entries are struck through and linked to their reversal.
  */
-export function KhataLedger({ shopId, entries, onReverse }: KhataLedgerProps) {
+export function KhataLedger({ shopId, entries, onReverse, billLink }: KhataLedgerProps) {
+  const linkToBill = billLink ?? ((billId: string) => billHref(shopId, billId));
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const reversed = reversedEntryIds(entries);
   const reversalOf = new Map(
@@ -115,7 +119,7 @@ export function KhataLedger({ shopId, entries, onReverse }: KhataLedgerProps) {
                       </span>
                       {entry.invoiceNumber && entry.billId ? (
                         <Link
-                          href={billHref(shopId, entry.billId)}
+                          href={linkToBill(entry.billId)}
                           className="text-sm font-semibold text-primary-dark hover:underline"
                         >
                           {entry.invoiceNumber}

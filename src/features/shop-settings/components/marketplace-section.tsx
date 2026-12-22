@@ -23,7 +23,14 @@ const TOGGLES = [
   {
     name: "acceptsOrders",
     label: "Take online orders",
-    description: "Customers can order for pickup and pay you by cash, UPI or bank transfer.",
+    description:
+      "Customers can order for pickup (or delivery, below) and pay you by cash, UPI or bank transfer.",
+  },
+  {
+    name: "offersDelivery",
+    label: "Offer home delivery",
+    description:
+      "Customers can choose delivery to their address as well as pickup. Cash on delivery is offered when you accept cash.",
   },
   {
     name: "acceptsRequests",

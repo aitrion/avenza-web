@@ -145,24 +145,26 @@ export async function apiRequestPage<S extends z.ZodType>(
 
 /**
  * Fetches a paginated list that carries an extra top-level object next to
- * `data` and `meta`, such as GET …/bills and GET …/khata (`summary`).
+ * `data` and `meta`, such as GET …/bills and GET …/khata (`summary`) or
+ * GET …/orders (`counts`, with `summaryKey: "counts"`). It is returned as `summary`.
  */
 export async function apiRequestPageWithSummary<S extends z.ZodType, U extends z.ZodType>(
   path: string,
   itemSchema: S,
   summarySchema: U,
-  options: ApiRequestOptions = {},
+  options: ApiRequestOptions & { summaryKey?: string } = {},
 ): Promise<ApiPageResponse<z.output<S>> & { summary: z.output<U> }> {
-  const raw = await send(path, options);
+  const { summaryKey = "summary", ...requestOptions } = options;
+  const raw = await send(path, requestOptions);
   const parsed = pageEnvelopeSchema(itemSchema)
-    .extend({ summary: summarySchema })
+    .extend({ [summaryKey]: summarySchema })
     .safeParse(raw.body);
   if (!parsed.success) throw invalidResponse(raw, parsed.error);
-  const body = parsed.data as { data: z.output<S>[]; meta: PageMeta; summary: z.output<U> };
+  const body = parsed.data as { data: z.output<S>[]; meta: PageMeta } & Record<string, unknown>;
   return {
     data: body.data,
     meta: body.meta,
-    summary: body.summary,
+    summary: body[summaryKey] as z.output<U>,
     status: raw.status,
     requestId: raw.requestId,
   };

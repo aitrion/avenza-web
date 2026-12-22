@@ -36,9 +36,9 @@ const BILLS = [PERMISSIONS.billViewOwn, PERMISSIONS.billViewAll];
 /**
  * Business navigation, grouped like the V1 plan's owner sections and filtered
  * by the active membership's permissions (D1; usability only, the API
- * authorises). Shop-scoped sections live under /business/[shopId]/…; planned
- * ones become links as their milestone lands (orders M6). Reports (M5) need
- * report.view, which only owners have. Without
+ * authorises). Shop-scoped sections live under /business/[shopId]/…. Online
+ * orders (M6) need order.view; reports (M5) need report.view, which only
+ * owners have. Without
  * an active shop only "Your shops" is offered.
  */
 export function getBusinessNav(
@@ -130,7 +130,14 @@ export function getBusinessNav(
     {
       label: "Online",
       items: [
-        { status: "planned", label: "Orders", icon: ClipboardList, anyOf: [PERMISSIONS.orderView] },
+        {
+          status: "available",
+          label: "Orders",
+          icon: ClipboardList,
+          href: `${base}/orders` as Route,
+          matchPrefix: true,
+          anyOf: [PERMISSIONS.orderView],
+        },
       ],
     },
     {

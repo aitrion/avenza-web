@@ -16,6 +16,7 @@ import { CardTitle, DashCard, ShortcutTile } from "@/components/dashboard";
 import type { Membership } from "@/features/auth/schemas";
 import { hasPermission, PERMISSIONS } from "@/features/auth/permissions";
 import { billsHref, customersHref, khataHref, newBillHref } from "@/features/billing/links";
+import { shopOrdersHref } from "@/features/orders/links";
 import { reportsHref } from "@/features/reports/links";
 
 /** Shortcuts filtered by the membership's permissions (usability only; the API authorises). */
@@ -106,7 +107,13 @@ export function QuickActions({
           />
         ) : null}
         {can(PERMISSIONS.orderView) ? (
-          <ShortcutTile title="Orders" meta="Later update" icon={ClipboardList} tone="orange" />
+          <ShortcutTile
+            title="Orders"
+            meta="Online orders"
+            icon={ClipboardList}
+            tone="orange"
+            href={shopOrdersHref(shopId)}
+          />
         ) : null}
         {can(PERMISSIONS.staffView) ? (
           <ShortcutTile
