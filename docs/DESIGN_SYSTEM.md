@@ -98,11 +98,12 @@ Reusable AVENZA components:
 | `FilterTabs`                                                                       | `src/components/data/filter-tabs.tsx`                  | Status filter pills (`aria-pressed` buttons)                                                               |
 | `DetailList`, `DetailItem`                                                         | `src/components/data/detail-list.tsx`                  | Label/value grid; empty values read "Not set"                                                              |
 | `QrCode`                                                                           | `src/components/data/qr-code.tsx`                      | SVG QR code (`role="img"` with a label), 4-module quiet zone                                               |
+| `CopyButton`                                                                       | `src/components/data/copy-button.tsx`                  | Copies a value (UPI ID, account number, IFSC) with a toast; labelled "Copy {label}"                        |
 | `BackLink`                                                                         | `src/components/layout/back-link.tsx`                  | "← All shops" link above detail pages                                                                      |
 | `MoneyField`                                                                       | `src/components/forms/money-field.tsx`                 | Rupee input with "₹" prefix and decimal keypad; the value stays text until `rupeesToPaise`                 |
 | `MonthYearInput`, `formatMonthYear`                                                | `src/components/forms/month-year-input.tsx`            | MM / YYYY selects (expiry dates), "YYYY-MM" value; use with a `Controller`                                 |
 
-**QR codes:** `qrcode-generator` (MIT, no dependencies, bundled types) renders the shop's UPI QR in the browser when no image is uploaded, and will be reused at checkout (M6). It was chosen over `qrcode`, which pulls in `yargs` and `pngjs`.
+**QR codes:** `qrcode-generator` (MIT, no dependencies, bundled types) renders the shop's UPI QR in the browser when no image is uploaded, on invoices, at checkout and on the customer's order page (M6). It was chosen over `qrcode`, which pulls in `yargs` and `pngjs`.
 
 **Toast:** built in-house (about 130 lines) instead of adding `sonner`. AVENZA only needs short success and info notices in one live region. The custom version has no dependency, uses the design tokens directly, and announces through `role="status"`.
 

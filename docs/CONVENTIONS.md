@@ -82,7 +82,7 @@ Every data view handles loading, error, empty and permission-denied. Use `QueryS
 
 ## Client state (Zustand)
 
-- Only small, non-sensitive client state (saved PIN code, cart later, UI preferences). Never server data, never tokens.
+- Only small, non-sensitive client state (saved PIN code, the cart, UI preferences). Never server data, never tokens. The cart keeps price estimates for display only; payable totals always come from the server.
 - Use a store factory + context provider (`src/stores/location-store.tsx` is the reference). Persisted stores: `skipHydration: true`, rehydrate in the provider, validate persisted values with Zod in `merge`, and read hydration through `useSyncExternalStore` rather than store state.
 
 ## Accessibility
