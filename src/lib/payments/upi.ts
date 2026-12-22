@@ -18,15 +18,25 @@ export interface UpiLinkParams {
   note?: string;
 }
 
+/** 12550 → "125.50": integer arithmetic, no floats. */
+export function upiAmount(paise: number): string {
+  const whole = Math.trunc(Math.abs(paise) / 100);
+  const rest = Math.abs(paise) % 100;
+  return `${paise < 0 ? "-" : ""}${whole}.${String(rest).padStart(2, "0")}`;
+}
+
 /**
  * `upi://pay?pa=…&pn=…&am=…&cu=INR&tn=…`. Values are percent-encoded, so the
  * link (and the QR made from it) is plain ASCII. The amount is the server's
  * total formatted to rupees, never computed here.
  */
 export function buildUpiLink({ upiId, name, amountPaise, note }: UpiLinkParams): string {
-  const parts = [`pa=${encodeURIComponent(upiId)}`];
+  // A valid UPI ID only has URL-safe characters; "@" stays literal because some
+  // UPI apps don't decode "%40" in `pa`.
+  const payee = UPI_ID_PATTERN.test(upiId) ? upiId : encodeURIComponent(upiId);
+  const parts = [`pa=${payee}`];
   if (name) parts.push(`pn=${encodeURIComponent(name)}`);
-  if (amountPaise !== undefined) parts.push(`am=${(amountPaise / 100).toFixed(2)}`);
+  if (amountPaise !== undefined) parts.push(`am=${upiAmount(amountPaise)}`);
   parts.push("cu=INR");
   if (note) parts.push(`tn=${encodeURIComponent(note)}`);
   return `upi://pay?${parts.join("&")}`;
