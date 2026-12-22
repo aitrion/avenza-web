@@ -12,6 +12,7 @@ import { formatPhone } from "@/features/customers/schemas";
 import { formatIsoDateWith, formatRelativeTime, todayIsoDate } from "@/lib/format/date";
 import { formatPaise } from "@/lib/format/money";
 import { cn } from "@/lib/utils";
+import { shopOrdersHref } from "@/features/orders/links";
 
 import {
   ORDER_STATUSES,
@@ -374,73 +375,91 @@ const ORDER_STATUS_STYLE: Record<string, { label: string; tone: StatusTone; tile
 };
 
 /**
- * Online orders (M6). Until orders exist the counts are zero and the list is
- * empty, so the card says they arrive in a later update; with data it shows
- * the counts and the newest orders.
+ * Online orders (M6): today's open-order counts and the newest orders from the
+ * dashboard, each linking into the order queue. Shown to members with
+ * order.view.
  */
 export function OrdersCard({
+  shopId,
   orders,
   recentOrders,
   className,
   delay,
 }: {
+  shopId: string;
   orders: ShopDashboard["orders"];
   recentOrders: readonly RecentOrder[];
   className?: string;
   delay?: number;
 }) {
+  const queue = shopOrdersHref(shopId);
   const none = ORDER_STATUSES.every((status) => orders[status] === 0) && recentOrders.length === 0;
   return (
     <DashCard className={className} delay={delay} aria-labelledby="orders-title">
-      <CardTitle id="orders-title" title="Online orders" hint="Placed by customers on AVENZA" />
+      <CardTitle
+        id="orders-title"
+        title="Online orders"
+        hint="Placed by customers on AVENZA"
+        link={{ href: queue, label: "Open queue" }}
+      />
       {none ? (
         <EmptyState
           compact
           className="mt-4"
           icon={ClipboardList}
-          title="Online orders arrive in a later update"
-          description="When customers can order from your shop online, new and ready orders will show up here."
+          title="No online orders yet"
+          description="When customers order from your shop on AVENZA, new and ready orders show up here."
         />
       ) : (
         <>
-          <dl className="mt-4 grid grid-cols-4 gap-2">
+          <ul className="mt-4 grid grid-cols-4 gap-2" aria-label="Open orders by status">
             {ORDER_STATUSES.map((status) => {
               const style = ORDER_STATUS_STYLE[status];
               return (
-                <div
-                  key={status}
-                  className={cn(
-                    "flex flex-col-reverse rounded-xl px-1.5 py-3 text-center ring-1 ring-inset",
-                    orders[status] ? style?.tile : "bg-slate-50 text-slate-600 ring-slate-100",
-                  )}
-                >
-                  <dt className="mt-1.5 truncate text-[11px] font-medium">{style?.label}</dt>
-                  <dd className="text-xl leading-none font-bold tabular-nums">{orders[status]}</dd>
-                </div>
+                <li key={status}>
+                  <Link
+                    href={`${queue}?status=${status}` as Route}
+                    aria-label={`${style?.label ?? status}: ${orders[status]}`}
+                    className={cn(
+                      "flex flex-col-reverse rounded-xl px-1.5 py-3 text-center ring-1 transition ring-inset hover:shadow-sm",
+                      orders[status] ? style?.tile : "bg-slate-50 text-slate-600 ring-slate-100",
+                    )}
+                  >
+                    <span className="mt-1.5 truncate text-[11px] font-medium">{style?.label}</span>
+                    <span className="text-xl leading-none font-bold tabular-nums">
+                      {orders[status]}
+                    </span>
+                  </Link>
+                </li>
               );
             })}
-          </dl>
+          </ul>
           {recentOrders.length > 0 ? (
             <ul className="mt-3 divide-y divide-slate-100" aria-label="Recent orders">
               {recentOrders.map((order) => {
                 const style = ORDER_STATUS_STYLE[order.status];
                 return (
-                  <li key={order.id} className="flex items-center gap-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {order.customerName}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        <span className="font-mono">{order.orderNumber}</span> ·{" "}
-                        {formatRelativeTime(order.createdAt)}
-                      </p>
-                    </div>
-                    <StatusBadge tone={style?.tone ?? "neutral"}>
-                      {style?.label ?? order.status}
-                    </StatusBadge>
-                    <span className="w-24 shrink-0 text-right text-sm font-semibold tabular-nums">
-                      {formatPaise(order.grandTotalPaise)}
-                    </span>
+                  <li key={order.id}>
+                    <Link
+                      href={`${queue}?q=${encodeURIComponent(order.orderNumber)}` as Route}
+                      className="flex items-center gap-3 rounded-lg py-2.5 transition hover:bg-slate-50"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {order.customerName}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          <span className="font-mono">{order.orderNumber}</span> ·{" "}
+                          {formatRelativeTime(order.createdAt)}
+                        </p>
+                      </div>
+                      <StatusBadge tone={style?.tone ?? "neutral"}>
+                        {style?.label ?? order.status}
+                      </StatusBadge>
+                      <span className="w-20 shrink-0 text-right text-sm font-semibold tabular-nums sm:w-24">
+                        {formatPaise(order.grandTotalPaise)}
+                      </span>
+                    </Link>
                   </li>
                 );
               })}

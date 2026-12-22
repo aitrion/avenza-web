@@ -47,7 +47,7 @@ describe("getBusinessNav", () => {
       Employees: `/business/${SHOP}/employees`,
       "Shop settings": `/business/${SHOP}/settings`,
       Reports: `/business/${SHOP}/reports`,
-      Orders: "soon",
+      Orders: `/business/${SHOP}/orders`,
     });
   });
 
@@ -68,6 +68,11 @@ describe("getBusinessNav", () => {
       Khata: `/business/${SHOP}/khata`,
     });
     expect(bottom.map((item) => item.label)).toEqual(["Dashboard", "Bills", "New bill", "Khata"]);
+  });
+
+  it("shows online orders to an employee given order.view", () => {
+    const nav = flatten(getBusinessNav(SHOP, { permissions: [...EMPLOYEE, "order.view"] }).groups);
+    expect(nav).toHaveProperty("Orders", `/business/${SHOP}/orders`);
   });
 
   it("shows the selling items only with their permissions", () => {

@@ -123,7 +123,17 @@ describe("owner dashboard (report.view)", () => {
   it("shows the orders empty state while there are no online orders", async () => {
     setup(OWNER_M5_PERMISSIONS);
     const orders = await screen.findByRole("region", { name: "Online orders" });
-    expect(within(orders).getByText("Online orders arrive in a later update")).toBeInTheDocument();
+    expect(within(orders).getByText("No online orders yet")).toBeInTheDocument();
+    expect(within(orders).getByRole("link", { name: "Open queue" })).toHaveAttribute(
+      "href",
+      `/business/${SHOP_ID}/orders`,
+    );
+  });
+
+  it("leaves the orders card out without order.view", async () => {
+    setup(OWNER_M5_PERMISSIONS.filter((permission) => permission !== "order.view"));
+    await screen.findByRole("list", { name: "Top customers this month" });
+    expect(screen.queryByRole("region", { name: "Online orders" })).not.toBeInTheDocument();
   });
 
   it("renders order counts and recent orders once they exist (M6)", async () => {
@@ -146,14 +156,19 @@ describe("owner dashboard (report.view)", () => {
         }),
     });
     const orders = await screen.findByRole("region", { name: "Online orders" });
-    expect(
-      within(orders).queryByText("Online orders arrive in a later update"),
-    ).not.toBeInTheDocument();
-    expect(within(orders).getByText("New").nextElementSibling).toHaveTextContent("2");
+    expect(within(orders).queryByText("No online orders yet")).not.toBeInTheDocument();
+    expect(within(orders).getByRole("link", { name: "New: 2" })).toHaveAttribute(
+      "href",
+      `/business/${SHOP_ID}/orders?status=placed`,
+    );
     const list = within(orders).getByRole("list", { name: "Recent orders" });
     expect(list).toHaveTextContent("ORD-000012");
     expect(list).toHaveTextContent("₹520.00");
     expect(within(list).getByText("Ready")).toBeInTheDocument();
+    expect(within(list).getByRole("link")).toHaveAttribute(
+      "href",
+      `/business/${SHOP_ID}/orders?q=ORD-000012`,
+    );
   });
 
   it("guides a new shop with no bills to its first bill", async () => {

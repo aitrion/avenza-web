@@ -132,6 +132,7 @@ function OwnerDashboardBody({
   emptyAction: ReactNode;
 }) {
   const shopId = membership.shopId;
+  const canViewOrders = hasPermission(membership, PERMISSIONS.orderView);
   const newShop = data.allTime.billCount === 0;
   return (
     <>
@@ -268,12 +269,15 @@ function OwnerDashboardBody({
       <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
         <TopProductsCard shopId={shopId} products={data.topProducts} delay={480} />
         <TopCustomersCard shopId={shopId} customers={data.topCustomers} delay={510} />
-        <OrdersCard
-          className="md:col-span-2 lg:col-span-1"
-          orders={data.orders}
-          recentOrders={data.recentOrders}
-          delay={540}
-        />
+        {canViewOrders ? (
+          <OrdersCard
+            className="md:col-span-2 lg:col-span-1"
+            shopId={shopId}
+            orders={data.orders}
+            recentOrders={data.recentOrders}
+            delay={540}
+          />
+        ) : null}
       </div>
     </>
   );
