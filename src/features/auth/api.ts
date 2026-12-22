@@ -150,8 +150,16 @@ export async function getMemberships(signal?: AbortSignal): Promise<Membership[]
   return response.data;
 }
 
-/** PATCH /me. `phone: null` removes the phone number. */
-export async function updateMe(body: { name?: string; phone?: string | null }): Promise<User> {
+export interface UpdateMeBody {
+  name?: string;
+  /** null removes the phone number. */
+  phone?: string | null;
+  /** M6: the marketplace PIN code; null clears it. */
+  savedPinCode?: string | null;
+}
+
+/** PATCH /me. */
+export async function updateMe(body: UpdateMeBody): Promise<User> {
   const response = await apiRequest("/me", userSchema, { method: "PATCH", body });
   return response.data;
 }

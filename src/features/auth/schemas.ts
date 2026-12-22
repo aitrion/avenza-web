@@ -22,6 +22,11 @@ export const userSchema = z.object({
   platformRole: platformRoleSchema.nullable(),
   status: userStatusSchema,
   createdAt: z.string(),
+  /** M6: the customer's PIN code for the marketplace. Additive, so a missing key reads as null. */
+  savedPinCode: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? null),
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -200,5 +205,13 @@ export type AcceptExistingInvitationFormValues = z.input<typeof acceptExistingIn
 export const profileFormSchema = z.object({
   name: z.string().trim().min(2, "Enter your full name.").max(100, "Use at most 100 characters."),
   phone: optionalPhoneField,
+  /** M6: shown on the customer profile only; `""` clears it. */
+  savedPinCode: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === "" || /^[1-9]\d{5}$/.test(value),
+      "Enter a valid 6-digit PIN code.",
+    ),
 });
 export type ProfileFormValues = z.input<typeof profileFormSchema>;

@@ -47,6 +47,7 @@ export interface UpdateMarketplaceSettingsBody {
   visible?: boolean;
   acceptsOrders?: boolean;
   acceptsRequests?: boolean;
+  offersDelivery?: boolean;
 }
 
 export interface UpdatePaymentSettingsBody {
@@ -187,6 +188,7 @@ export const marketplaceFormSchema = z.object({
   visible: z.boolean(),
   acceptsOrders: z.boolean(),
   acceptsRequests: z.boolean(),
+  offersDelivery: z.boolean(),
 });
 export type MarketplaceFormValues = z.infer<typeof marketplaceFormSchema>;
 

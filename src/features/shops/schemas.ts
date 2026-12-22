@@ -106,6 +106,11 @@ export const shopMarketplaceSchema = z.object({
   visible: z.boolean(),
   acceptsOrders: z.boolean(),
   acceptsRequests: z.boolean(),
+  /** M6 (additive): home delivery besides pickup. A missing key means pickup only. */
+  offersDelivery: z
+    .boolean()
+    .optional()
+    .transform((value) => value ?? false),
 });
 
 export const shopSchema = z.object({

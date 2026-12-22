@@ -15,16 +15,29 @@ import { applyServerFieldErrors } from "../form-errors";
 import { useUpdateMeMutation } from "../hooks";
 import { profileFormSchema, type ProfileFormValues, type User } from "../schemas";
 
+interface ProfileFormProps {
+  user: User;
+  /** Show the marketplace PIN code (customer profile, M6). */
+  withPinCode?: boolean;
+  /** Called with the saved user, e.g. to update the PIN code on this device. */
+  onSaved?: (user: User) => void;
+}
+
 /**
- * Name and phone of the signed-in account (PATCH /me). The email is the
- * account's identity and is shown read-only. Clearing the phone removes it as a
- * sign-in identifier.
+ * Name and phone (and, for customers, the saved PIN code) of the signed-in
+ * account (PATCH /me). The email is the account's identity and is shown
+ * read-only. Clearing the phone removes it as a sign-in identifier. Only
+ * changed fields are sent.
  */
-export function ProfileForm({ user }: { user: User }) {
+export function ProfileForm({ user, withPinCode = false, onSaved }: ProfileFormProps) {
   const { notify } = useToast();
   const update = useUpdateMeMutation();
   const [formError, setFormError] = useState<string | null>(null);
-  const saved: ProfileFormValues = { name: user.name, phone: user.phone ?? "" };
+  const saved: ProfileFormValues = {
+    name: user.name,
+    phone: user.phone ?? "",
+    savedPinCode: user.savedPinCode ?? "",
+  };
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -32,20 +45,24 @@ export function ProfileForm({ user }: { user: User }) {
   });
   const { errors, isDirty } = form.formState;
 
-  const onSubmit = form.handleSubmit(async ({ name, phone }) => {
+  const onSubmit = form.handleSubmit(async ({ name, phone, savedPinCode }) => {
     setFormError(null);
     try {
-      await update.mutateAsync({
+      const updated = await update.mutateAsync({
         name,
-        // Only send the phone when it changed; null removes it.
+        // Only send the phone and PIN code when they changed; null removes them.
         ...(phone !== (user.phone ?? "") ? { phone: phone === "" ? null : phone } : {}),
+        ...(withPinCode && savedPinCode !== (user.savedPinCode ?? "")
+          ? { savedPinCode: savedPinCode === "" ? null : savedPinCode }
+          : {}),
       });
+      onSaved?.(updated);
       notify("Your details are saved.");
     } catch (error) {
       const info = getAuthError(error, "change-password");
       if (info.code === "phone_taken") {
         form.setError("phone", { type: "server", message: info.message }, { shouldFocus: true });
-      } else if (!applyServerFieldErrors(form.setError, error, ["name", "phone"])) {
+      } else if (!applyServerFieldErrors(form.setError, error, ["name", "phone", "savedPinCode"])) {
         setFormError(info.message);
       }
     }
@@ -81,6 +98,20 @@ export function ProfileForm({ user }: { user: User }) {
           {...form.register("phone")}
         />
       </div>
+      {withPinCode ? (
+        <TextField
+          id="profile-pin-code"
+          label="PIN code for shopping"
+          labelSuffix="(optional)"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          maxLength={6}
+          className="sm:max-w-xs"
+          hint="We show shops around this PIN code."
+          error={errors.savedPinCode?.message}
+          {...form.register("savedPinCode")}
+        />
+      ) : null}
       {formError ? <FormAlert>{formError}</FormAlert> : null}
       <SubmitButton
         pending={update.isPending}
