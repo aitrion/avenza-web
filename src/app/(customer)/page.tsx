@@ -16,7 +16,7 @@ import {
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { PinCodeForm } from "@/features/shops/components/pin-code-form";
+import { HomePinSearch } from "@/features/shops/components/home-pin-search";
 
 const STEPS: ReadonlyArray<{ title: string; text: string; icon: LucideIcon }> = [
   {
@@ -31,7 +31,7 @@ const STEPS: ReadonlyArray<{ title: string; text: string; icon: LucideIcon }> = 
   },
   {
     title: "Order and pick up",
-    text: "Order from one shop, pay online, and collect it. Every bill lands in your account.",
+    text: "Order from one shop, pay the shop by UPI or cash, and pick it up. Every bill lands in your account.",
     icon: ReceiptText,
   },
 ];
@@ -68,7 +68,7 @@ const OWNER_FEATURES: ReadonlyArray<{
   },
   {
     title: "Online orders",
-    text: "Receive paid orders and product requests from customers near you.",
+    text: "Take orders from customers near you. They pay you directly by UPI, bank transfer or cash.",
     icon: ShoppingBag,
     tone: "from-indigo-500 to-sky-500",
   },
@@ -114,7 +114,7 @@ export default function HomePage() {
               </p>
 
               <div className="mx-auto mt-8 max-w-xl card-surface p-4 text-left sm:p-5 lg:mx-0">
-                <PinCodeForm />
+                <HomePinSearch />
               </div>
 
               <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm font-semibold text-foreground lg:justify-start">
