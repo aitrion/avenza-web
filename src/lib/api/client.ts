@@ -53,9 +53,11 @@ export interface ApiRequestOptions {
   skipAuthRefresh?: boolean;
 }
 
-/** Internal: how a successful body is read. `apiRequestBlob` sets "blob". */
+/** Internal: how a successful body is read. `apiRequestBlob` and `apiRequestFile` set "blob". */
 interface SendOptions extends ApiRequestOptions {
   responseType?: "json" | "blob";
+  /** The `Accept` header for a blob request. */
+  accept?: string;
 }
 
 export interface ApiResponse<T> {
@@ -75,6 +77,7 @@ interface RawResponse {
   body: unknown;
   /** From the `Retry-After` header (429 and 503), in seconds. */
   retryAfterSeconds?: number | undefined;
+  headers?: Headers;
 }
 
 /**
@@ -197,6 +200,54 @@ export async function apiRequestBlob(path: string, options: ApiRequestOptions = 
   return raw.body;
 }
 
+export interface ApiFile {
+  blob: Blob;
+  /** From `Content-Disposition`, or null when the server sent none. */
+  filename: string | null;
+}
+
+/**
+ * Fetches a download (for example a report as CSV, `?format=csv`) through the
+ * same authenticated path as JSON calls: Bearer header, a single refresh and
+ * retry on 401, and error normalisation. The token never goes into a URL. The
+ * suggested filename is read from `Content-Disposition`.
+ */
+export async function apiRequestFile(
+  path: string,
+  options: ApiRequestOptions & { accept?: string } = {},
+): Promise<ApiFile> {
+  const raw = await send(path, { ...options, responseType: "blob" });
+  if (!isBlob(raw.body)) throw invalidResponse(raw);
+  return {
+    blob: raw.body,
+    filename: filenameFromContentDisposition(raw.headers?.get("Content-Disposition") ?? null),
+  };
+}
+
+/**
+ * The filename in a `Content-Disposition` header. Prefers the RFC 5987
+ * `filename*=UTF-8''…` form, then `filename="…"`. Any path is stripped, so the
+ * result is a bare file name. Returns null when there is none.
+ */
+export function filenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  let name: string | null = null;
+  const extended = /filename\*\s*=\s*(?:[\w-]+)?'[^']*'([^;]+)/i.exec(header);
+  if (extended?.[1]) {
+    try {
+      name = decodeURIComponent(extended[1].trim().replace(/^"|"$/g, ""));
+    } catch {
+      name = null;
+    }
+  }
+  if (!name) {
+    const plain = /filename\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]+))/i.exec(header);
+    name = plain?.[1]?.replace(/\\(.)/g, "$1") ?? plain?.[2]?.trim() ?? null;
+  }
+  const bare = name?.split(/[\\/]/).pop()?.trim() ?? "";
+  return bare && bare !== "." && bare !== ".." ? bare : null;
+}
+
 /** Duck-typed: test environments can have two Blob implementations. */
 function isBlob(value: unknown): value is Blob {
   return (
@@ -224,7 +275,9 @@ async function send(path: string, options: SendOptions, isRetry = false): Promis
   const headers = new Headers(options.headers);
   headers.set(
     "Accept",
-    options.responseType === "blob" ? "image/*, application/json;q=0.9" : "application/json",
+    options.responseType === "blob"
+      ? (options.accept ?? "image/*, application/json;q=0.9")
+      : "application/json",
   );
   headers.set("X-Request-ID", requestId);
   headers.set("X-Client", CLIENT_HEADER_VALUE);
@@ -262,6 +315,7 @@ async function send(path: string, options: SendOptions, isRetry = false): Promis
       requestId: responseRequestId,
       body,
       retryAfterSeconds: parseRetryAfter(response.headers.get("Retry-After")),
+      headers: response.headers,
     };
 
     if (

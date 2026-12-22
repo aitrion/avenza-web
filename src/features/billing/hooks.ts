@@ -12,13 +12,14 @@ import { billKeys, billQueries } from "./queries";
 import type { Bill, CancelBillBody, CreateBillBody } from "./schemas";
 
 /**
- * A saved or cancelled bill changes stock, product lists, customer stats and
- * khata balances: store the bill and refetch all of those in the background.
+ * A saved or cancelled bill changes stock, product lists, customer stats, khata
+ * balances, dashboards and reports: store the bill and refetch all of those in
+ * the background.
  */
 export function storeBill(queryClient: QueryClient, shopId: string, bill: Bill) {
   queryClient.setQueryData(billKeys.detail(shopId, bill.id), bill);
   const scope = shopScopeKey(shopId);
-  for (const part of ["inventory", "customers", "khata"] as const) {
+  for (const part of ["inventory", "customers", "khata", "dashboard", "reports"] as const) {
     void queryClient.invalidateQueries({ queryKey: [...scope, part] });
   }
   void queryClient.invalidateQueries({ queryKey: [...scope, "products", "list"] });
