@@ -15,6 +15,8 @@ interface InvoiceActionsProps {
   paymentDetails: InvoicePaymentDetails | null;
   /** Larger buttons (after saving a bill at the till). */
   size?: "default" | "lg";
+  /** WhatsApp to the bill's customer: for the shop, not for the customer's own copy. */
+  showWhatsApp?: boolean;
 }
 
 /**
@@ -22,7 +24,12 @@ interface InvoiceActionsProps {
  * (built in the browser; jsPDF and html-to-image load on the first click) and
  * WhatsApp (a wa.me link with a short summary to the customer's number).
  */
-export function InvoiceActions({ bill, paymentDetails, size = "default" }: InvoiceActionsProps) {
+export function InvoiceActions({
+  bill,
+  paymentDetails,
+  size = "default",
+  showWhatsApp = true,
+}: InvoiceActionsProps) {
   const { notify } = useToast();
   const [downloading, setDownloading] = useState(false);
 
@@ -59,17 +66,19 @@ export function InvoiceActions({ bill, paymentDetails, size = "default" }: Invoi
         )}
         {downloading ? "Preparing PDF…" : "Download PDF"}
       </Button>
-      <Button asChild size={size} variant="outline">
-        <a href={billWhatsAppLink(bill)} target="_blank" rel="noopener noreferrer">
-          <MessageCircle aria-hidden="true" />
-          WhatsApp
-          <span className="sr-only">
-            {bill.customer.phone
-              ? ` (opens a chat with ${bill.customer.phone})`
-              : " (opens WhatsApp)"}
-          </span>
-        </a>
-      </Button>
+      {showWhatsApp ? (
+        <Button asChild size={size} variant="outline">
+          <a href={billWhatsAppLink(bill)} target="_blank" rel="noopener noreferrer">
+            <MessageCircle aria-hidden="true" />
+            WhatsApp
+            <span className="sr-only">
+              {bill.customer.phone
+                ? ` (opens a chat with ${bill.customer.phone})`
+                : " (opens WhatsApp)"}
+            </span>
+          </a>
+        </Button>
+      ) : null}
     </div>
   );
 }
